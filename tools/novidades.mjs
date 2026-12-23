@@ -37,7 +37,7 @@ await T('favoritos', async () => {
 await T('tema próprio e destaque', async () => {
   await ui.ev(`nav.cmd('settingsPage')`); await until(() => ui.ev(`!document.getElementById('settings').hidden&&!!document.getElementById('newtheme')`), 4000, 'configurações'); await ui.ev(`document.querySelector('.colors [data-v=oceano]').click()`); await sleep(400);
   const accent = () => ui.ev(`current('--accent')`); const hex = (label, v) => ui.ev(`(()=>{const i=document.querySelector('[aria-label="${label}, código"]');i.value='${v}';i.dispatchEvent(new Event('input'))})()`);
-  await hex('Cor do destaque', '#ff8800'); await sleep(300); check('cor do destaque', (await accent()) === '#ff8800' && (await ui.ev(`nav.ask('settings')`)).accent === '#ff8800');
+  await hex('Cor do destaque', '#ff8800'); await until(() => ui.ev(`state.accent==='#ff8800'`), 3000, 'gravar a cor'); check('cor do destaque', (await accent()) === '#ff8800' && (await ui.ev(`nav.ask('settings')`)).accent === '#ff8800');
   await ui.ev(`document.getElementById('newtheme').click()`); await hex('Fundo', '#102030'); await hex('Destaque', '#00ffaa'); check('mostra antes de salvar', (await accent()) === '#00ffaa'); await ui.ev(`document.querySelector('.editor .name').value='Meu teste';[...document.querySelectorAll('.editor button')].find(b=>b.textContent==='Salvar tema').click()`);
   await until(() => ui.ev(`state.custom?.name==='Meu teste'&&/Meu teste/.test(document.getElementById('mine')?.textContent)`), 3000, 'tema salvo'); check('tema próprio salvo e em uso', (await ui.ev(`current('--bg')`)) === '#102030'); await ui.ev(`nav.cmd('setting',{name:'color',value:'areia'})`); await sleep(200); check('volta a um tema pronto', (await ui.ev(`current('--bg')`)) !== '#102030');
 });
