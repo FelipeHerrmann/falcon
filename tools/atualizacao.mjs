@@ -2,7 +2,7 @@
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn, execFileSync } from 'node:child_process'; import { createHash } from 'node:crypto'; import { attach, until, sleep } from './cdp.mjs';
 const root = path.resolve(import.meta.dirname, '..'); let bad = 0; const check = (n, ok, x = '') => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FALHOU', n, x); };
 const { ANTIGA, NOVA, VERSAO } = process.env; const data = fs.readFileSync(NOVA), sha = (b) => createHash('sha256').update(b).digest('hex'), good = sha(data); let digest = good, version = VERSAO, url;
-const srv = http.createServer((q, r) => { if (q.url === '/latest') return r.end(JSON.stringify({ tag_name: 'v' + version, draft: false, prerelease: false, assets: [{ name: `Falcon-${version}-x86_64.AppImage`, size: data.length, digest: 'sha256:' + digest, browser_download_url: url + '/arquivo' }] })); r.writeHead(200, { 'content-length': data.length }); r.end(data); });
+const srv = http.createServer((q, r) => { if (q.url === '/latest/download/SHA256SUMS.txt') return r.end(`${digest}  Falcon-${version}-x86_64.AppImage\n`); if (q.url !== `/download/v${version}/Falcon-${version}-x86_64.AppImage`) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-length': data.length }); r.end(data); });
 await new Promise((r) => srv.listen(0, '127.0.0.1', r)); url = `http://127.0.0.1:${srv.address().port}`;
 const home = path.join(root, 'dist/casa'); let port = 43000;
 // O Electron apaga o próprio environ, então procura pelo programa: na pasta de mentira, ou num AppImage iniciado nela.

@@ -9,8 +9,9 @@ const path = require('node:path');
 const { image, newer, installedAt } = require('./instalar');
 
 const test = /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.NAV_ATUALIZAR || '') ? process.env.NAV_ATUALIZAR : ''; // só para testes locais
-const LATEST = test ? `${test}/latest` : 'https://api.github.com/repos/FelipeHerrmann/falcon/releases/latest';
-const FILES = test ? `${test}/` : 'https://github.com/FelipeHerrmann/falcon/releases/download/';
+const RELEASES = test || 'https://github.com/FelipeHerrmann/falcon/releases';
+// O arquivo de conferência da versão mais recente diz tudo: versão e SHA-256. A API do GitHub recusa depois de 60 consultas por hora na mesma conexão.
+const LATEST = `${RELEASES}/latest/download/SHA256SUMS.txt`;
 const MAX = 500e6;
 
 const folder = path.join(os.homedir(), '.local/opt/navegador-leve'); // instalação feita pelo código (npm run instalar)
@@ -22,7 +23,7 @@ const state = { status: '', version: '', percent: 0, error: '' };
 let found = null, changed = () => {}, restart = false, busy = false;
 const set = (patch) => { Object.assign(state, patch); changed(); };
 const remove = (p) => fs.promises.rm(p, { recursive: true, force: true });
-const get = (url, signal) => session.fromPartition('atualizacao').fetch(url, { credentials: 'omit', headers: { accept: 'application/vnd.github+json' }, signal });
+const get = (url, signal) => session.fromPartition('atualizacao').fetch(url, { credentials: 'omit', signal });
 
 function start(onChange) {
   changed = onChange;
@@ -37,14 +38,10 @@ async function check() {
   try {
     const res = await get(LATEST, AbortSignal.timeout(15000));
     if (!res.ok) throw new Error(`resposta ${res.status}`);
-    const release = await res.json();
-    const version = /^v(\d+\.\d+\.\d+)$/.exec(release.tag_name)?.[1];
-    if (!version || release.draft || release.prerelease || !newer(version, app.getVersion())) return 'atual';
-    const file = release.assets.find((a) => a.name === `Falcon-${version}-x86_64.AppImage`);
-    const hash = /^sha256:([0-9a-f]{64})$/.exec(file?.digest || '')?.[1];
-    // Sem o arquivo desta máquina, ou sem como conferir, não há o que oferecer.
-    if (!hash || process.arch !== 'x64' || !file.browser_download_url.startsWith(FILES) || !(file.size > 0 && file.size < MAX)) return 'atual';
-    found = { url: file.browser_download_url, size: file.size, hash, version };
+    const [, hash, name, version] = /^([0-9a-f]{64}) [ *](Falcon-(\d+\.\d+\.\d+)-x86_64\.AppImage)$/m.exec((await res.text()).slice(0, 5000)) || [];
+    if (!version) throw new Error('arquivo de conferência inesperado');
+    if (process.arch !== 'x64' || !newer(version, app.getVersion())) return 'atual';
+    found = { url: `${RELEASES}/download/v${version}/${name}`, hash, version };
     set({ status: 'nova', version, error: '' });
     return 'nova';
   } catch (e) { console.error('Atualização:', e.message); return 'erro'; }
@@ -57,24 +54,25 @@ async function download() {
     const dir = path.dirname(place);
     await fs.promises.access(dir, fs.constants.W_OK).catch(() => { throw new Error('Sem permissão para trocar o programa nesta pasta'); });
     const disk = await fs.promises.statfs(dir);
-    if (disk.bavail * disk.bsize < found.size * (kind === 'pasta' ? 5 : 1.5)) throw new Error('Pouco espaço em disco');
+    if (disk.bavail * disk.bsize < (kind === 'pasta' ? 700e6 : 250e6)) throw new Error('Pouco espaço em disco');
     const stop = new AbortController();
     let idle = setTimeout(() => stop.abort(), 60000);
     const res = await get(found.url, stop.signal);
     if (!res.ok) throw new Error(`O download falhou (${res.status})`);
+    const total = Number(res.headers.get('content-length')) || 0;
     const hash = createHash('sha256'), out = await fs.promises.open(part, 'w', 0o755);
     let size = 0;
     try {
       for await (const chunk of res.body) {
         clearTimeout(idle); idle = setTimeout(() => stop.abort(), 60000); // desiste se a rede parar
         size += chunk.length;
-        if (size > found.size) throw new Error('Arquivo diferente do esperado');
+        if (size > MAX) throw new Error('Arquivo diferente do esperado');
         hash.update(chunk); await out.write(chunk);
-        const percent = Math.floor((size / found.size) * 100);
+        const percent = total ? Math.min(99, Math.floor((size / total) * 100)) : 0;
         if (percent !== state.percent) set({ percent });
       }
     } finally { clearTimeout(idle); await out.sync().catch(() => {}); await out.close(); }
-    if (size !== found.size || hash.digest('hex') !== found.hash) throw new Error('O arquivo baixado não confere');
+    if (hash.digest('hex') !== found.hash) throw new Error('O arquivo baixado não confere');
     await remove(next);
     if (kind === 'appimage') await fs.promises.rename(part, next); else await unpack();
     set({ status: 'pronta' });
