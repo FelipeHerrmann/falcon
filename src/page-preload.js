@@ -42,6 +42,11 @@ if (!off.includes('mira') && process.isMainFrame && location.protocol === 'https
     if (href && href === guess && href !== sent) { sent = href; ipcRenderer.send('mira', href); }
     guess = href;
   }, { passive: true, capture: true });
+  // Apertou num link: já começa, sem esperar soltar o botão.
+  addEventListener('pointerdown', (e) => {
+    const link = e.isTrusted && e.button === 0 && !e.ctrlKey && !e.shiftKey && !e.metaKey && e.target.closest?.('a[href]');
+    if (link && typeof link.href === 'string' && link.href !== sent) { sent = link.href; ipcRenderer.send('mira', sent); }
+  }, { passive: true, capture: true });
 }
 
 // Conta quais links estão em destaque na tela. O main.js decide quais podem ser abertos antes do clique.

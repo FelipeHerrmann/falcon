@@ -33,7 +33,8 @@ nav.on('state', (s) => {
   $('download').className = d?.busy ? 'busy' : '';
   if (d) { $('dname').textContent = d.name; $('dstatus').textContent = d.status; }
 
-  Object.assign(document.body.dataset, { color: s.color, font: s.font, clock: s.clock, favs: !!s.favs, low: s.barSize < 70 });
+  Object.assign(document.body.dataset, { color: s.color, font: s.font, clock: s.clock, favs: !!s.favs, low: s.barSize < 70, large: s.large });
+  $('max').title = s.large ? 'Restaurar' : 'Maximizar'; $('max').setAttribute('aria-label', $('max').title);
   if (!sliding) document.body.style.setProperty('--size', `${s.barSize}px`);
   if (changedTab) preview = false;
   if (!preview && !picking) paint(s.custom, s.accent);
@@ -111,6 +112,12 @@ for (let i = 0; i < 12; i++) {
 tick();
 const cross = () => $('findclose').firstElementChild.cloneNode(true);
 
+// Age ao apertar, sem esperar soltar. O clique fica só para teclado e leitores de tela.
+function press(node, run) {
+  node.onpointerdown = (e) => { if (e.button === 0 && !node.disabled) run(e); };
+  node.onclick = (e) => { if (e.detail === 0) run(e); };
+}
+let draggedTab = null;
 const nodes = new Map();
 function drawTabs(s) {
   const row = $('tabs');
@@ -128,8 +135,23 @@ function drawTabs(s) {
       img.onerror = () => { img.hidden = true; };
       close.append(cross());
       close.setAttribute('aria-label', 'Fechar aba');
-      close.onclick = (e) => { e.stopPropagation(); nav.cmd('closeTab', t.id); };
-      el.onclick = () => nav.cmd('activate', t.id);
+      press(close, (e) => { e.stopPropagation(); nav.cmd('closeTab', t.id); });
+      press(el, () => {
+        for (const other of nodes.values()) other.el.setAttribute('aria-selected', String(other.el === el)); // marca já, sem esperar a resposta
+        nav.cmd('activate', t.id);
+      });
+      // Arrastar muda a ordem: a aba acompanha o mouse e troca com a vizinha ao passar do meio dela.
+      el.addEventListener('pointerdown', (e) => { if (e.button === 0 && !e.target.closest('button')) { el.setPointerCapture(e.pointerId); draggedTab = { id: t.id, x: e.clientX, on: false }; } });
+      el.onpointermove = (e) => {
+        if (draggedTab?.id !== t.id || (!draggedTab.on && Math.abs(e.clientX - draggedTab.x) < 6)) return;
+        draggedTab.on = true;
+        for (const [id, other] of nodes) {
+          if (id === t.id) continue;
+          const r = other.el.getBoundingClientRect(), mine = el.getBoundingClientRect(), mid = r.left + r.width / 2;
+          if ((r.left > mine.left && e.clientX > mid) || (r.left < mine.left && e.clientX < mid)) { if (draggedTab.to !== id + ' ' + r.left) { draggedTab.to = id + ' ' + r.left; nav.cmd('moveTab', { id: t.id, target: id }); } break; }
+        }
+      };
+      el.onpointerup = el.onlostpointercapture = () => { draggedTab = null; };
       el.onkeydown = (e) => { if (e.key === 'Enter' && e.target === el) nav.cmd('activate', t.id); };
       let rest;
       el.onmouseenter = () => { rest = setTimeout(() => { if (el.classList.contains('suspended')) nav.cmd('wakeTab', t.id); }, 120); };
@@ -148,9 +170,9 @@ function drawTabs(s) {
   });
 }
 
-$('new').onclick = () => nav.cmd('newTab');
-$('back').onclick = () => nav.cmd('back');
-$('reload').onclick = () => nav.cmd(state.loading ? 'stop' : 'reload');
+press($('new'), () => nav.cmd('newTab'));
+press($('back'), () => nav.cmd('back'));
+press($('reload'), () => nav.cmd(state.loading ? 'stop' : 'reload'));
 $('retry').onclick = () => nav.cmd('reload');
 $('shield').onclick = () => nav.cmd('toggleBlocking');
 
@@ -333,7 +355,7 @@ function drawFavBar(list) {
 }
 $('favbar').onwheel = (e) => { $('favbar').scrollLeft += e.deltaY || e.deltaX; };
 $('update').onclick = () => nav.cmd('update');
-$('star').onclick = () => nav.cmd('star');
+press($('star'), () => nav.cmd('star'));
 async function drawFavorites() {
   const text = $('fsearch').value, list = await nav.ask('favorites', text);
   if (text !== $('fsearch').value) return;
@@ -440,6 +462,7 @@ async function drawSettings() {
     el('h2', { textContent: 'Ao abrir o Falcon' }),
     line('Começar com', 'Vale na próxima vez que você abrir', menu('start', [['continuar', 'De onde parei'], ['nova', 'Uma nova guia'], ['pagina', 'Uma página específica'], ['conjunto', 'Um conjunto de abas']], 'Começar com')),
     startBox,
+    line('Janela', 'Em tela cheia (F11) não dá para arrastar a janela', menu('windowMode', [['ultima', 'Como deixei ao fechar'], ['maximizada', 'Maximizada'], ['cheia', 'Em tela cheia']], 'Janela')),
     el('h2', { textContent: 'Aparência' }),
     line('Modo', 'Vale também para os sites que têm versão escura', pickOne('theme', [['dark', 'Escuro'], ['light', 'Claro'], ['system', 'Do sistema']], 'Modo')),
     line('Cor do tema', 'Void é o mais escuro: preto puro e texto suave', pickOne('color', [['areia', 'Areia'], ['oceano', 'Oceano'], ['floresta', 'Floresta'], ['vinho', 'Vinho'], ['violeta', 'Violeta'], ['grafite', 'Grafite'], ['preto', 'Contraste'], ['void', 'Void']], 'Cor do tema')),
@@ -473,8 +496,9 @@ async function drawSettings() {
   );
 }
 $('min').onclick = () => nav.cmd('minimize');
+$('max').onclick = () => nav.cmd('maximize');
 $('quit').onclick = () => nav.cmd('quit');
-$('menu').onclick = () => nav.cmd('menu');
+press($('menu'), () => nav.cmd('menu'));
 address.onfocus = () => address.select();
 address.onblur = () => { editing = false; closeSuggest(); address.value = state.url || ''; };
 address.onkeydown = (e) => {

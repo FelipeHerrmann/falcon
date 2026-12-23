@@ -59,10 +59,13 @@ const live = (tab) => tab?.view && !tab.view.webContents.isDestroyed() ? tab.vie
 
 // ---------- estado enviado para a interface ----------
 let pushTimer = null;
+let lastPush = 0;
 function push() {
   if (pushTimer) return;
+  // O primeiro aviso sai na hora; só rajadas (carregando páginas) são agrupadas.
   pushTimer = setTimeout(() => {
     pushTimer = null;
+    lastPush = Date.now();
     if (!win || ui.webContents.isDestroyed()) return;
     const cur = active();
     ui.webContents.send('state', {
@@ -79,11 +82,11 @@ function push() {
       blocked: cur?.blocked || 0,
       blocking: blocker ? blocker.isOn(cur?.url) : false,
       ready: !!blocker, download: downloads.summary(),
-      page: cur?.page || '', theme: prefs.theme, color: prefs.color, font: prefs.font, clock: prefs.clock, barSize: prefs.barSize, update: { ...updater.state },
+      page: cur?.page || '', theme: prefs.theme, color: prefs.color, font: prefs.font, clock: prefs.clock, barSize: prefs.barSize, large: win.isMaximized() || win.isFullScreen(), update: { ...updater.state },
       accent: prefs.accent, custom: prefs.themes.find((t) => t.id === prefs.color) || null, showShield: prefs.showShield,
       starred: !!cur?.url && favs.has(cur.url), favs: showsFavs() ? favs.all().slice(0, 60) : null,
     });
-  }, 30);
+  }, Math.max(0, 30 - (Date.now() - lastPush)));
 }
 
 let saveTimer = null;
@@ -706,6 +709,9 @@ function matchMode() {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(own.bg.slice(i, i + 2), 16));
   setPref('theme', 0.299 * r + 0.587 * g + 0.114 * b < 128 ? 'dark' : 'light');
 }
+function toggleMaximize() {
+  if (win.isFullScreen()) win.setFullScreen(false); else if (win.isMaximized()) win.unmaximize(); else win.maximize();
+}
 const commands = {
   ready: () => push(),
   navigate: (text) => navigate(String(text)),
@@ -713,6 +719,13 @@ const commands = {
   search: (text) => navigate(SEARCH + encodeURIComponent(String(text))),
   hideSite: (url) => { if (isWebUrl(url)) { setPref('hiddenSites', [...new Set([...prefs.hiddenSites, url])]); push(); } },
   minimize: () => win.minimize(),
+  maximize: () => toggleMaximize(),
+  moveTab: ({ id, target } = {}) => {
+    const from = tabs.findIndex((t) => t.id === id), to = tabs.findIndex((t) => t.id === target);
+    if (from < 0 || to < 0 || from === to) return;
+    tabs.splice(to, 0, ...tabs.splice(from, 1));
+    push(); saveSession();
+  },
   openUrl: (url) => { if (isWebUrl(url)) navigate(url); },
   // Mouse em cima de uma aba suspensa: recarrega antes do clique, sem som. Sem clique, ela volta a dormir em 1 minuto.
   wakeTab: (id) => {
@@ -795,6 +808,7 @@ const commands = {
     { label: 'Tornar navegador padrão', visible: process.platform === 'linux', click: makeDefault },
     { type: 'separator' },
     { label: 'Minimizar', click: () => win.minimize() },
+    { label: win.isMaximized() || win.isFullScreen() ? 'Restaurar janela' : 'Maximizar', click: toggleMaximize },
     { label: 'Fechar o navegador', click: () => win.close() },
   ]).popup({ window: win }),
   downloads: () => downloads.menu(win, push),
@@ -1028,6 +1042,17 @@ app.on('web-contents-created', (_e, wc) => {
 });
 
 // ---------- início ----------
+// Onde a janela abre: como foi fechada, maximizada ou em tela cheia.
+function startPlace(area) {
+  const last = prefs.janela;
+  const size = (v) => Number.isInteger(v) && Math.abs(v) < 20000;
+  const ok = last && [last.x, last.y, last.width, last.height].every(size) && last.width >= 480 && last.height >= 320;
+  // Só volta ao lugar antigo se a faixa das abas ainda cair em alguma tela ligada.
+  const seen = ok && screen.getAllDisplays().some(({ workArea: d }) => last.x + last.width > d.x + 80 && last.x < d.x + d.width - 80 && last.y >= d.y - 10 && last.y < d.y + d.height - 40);
+  const bounds = seen ? { x: last.x, y: last.y, width: last.width, height: last.height } : { width: Math.round(area.width * 0.8), height: Math.round(area.height * 0.85) };
+  const full = !process.env.NAV_JANELA && (prefs.windowMode === 'cheia' || (prefs.windowMode === 'ultima' && !!last?.full));
+  return { bounds, full, max: prefs.windowMode === 'maximizada' || !seen || !!last.max };
+}
 let lastTabs = []; // abas da última vez, quando o Falcon abre de outro jeito
 function restoreTabs() {
   let saved = null;
@@ -1097,17 +1122,20 @@ app.whenReady().then(async () => {
   if (turbo.on('dns')) applyDns();
 
   const area = screen.getPrimaryDisplay().workAreaSize;
-  win = new BaseWindow({ width: Math.min(1280, area.width), height: Math.min(820, area.height), minWidth: 480, minHeight: 320, title: 'Falcon', backgroundColor: prefs.themes.find((t) => t.id === prefs.color)?.bg || prefs.color === 'void' ? prefs.themes.find((t) => t.id === prefs.color)?.bg || '#000' : nativeTheme.shouldUseDarkColors ? '#131315' : '#f8f7f5', fullscreen: !process.env.NAV_JANELA });
+  const place = startPlace(area);
+  win = new BaseWindow({ width: Math.min(1280, area.width), height: Math.min(820, area.height), minWidth: 480, minHeight: 320, title: 'Falcon', backgroundColor: prefs.themes.find((t) => t.id === prefs.color)?.bg || prefs.color === 'void' ? prefs.themes.find((t) => t.id === prefs.color)?.bg || '#000' : nativeTheme.shouldUseDarkColors ? '#131315' : '#f8f7f5', ...place.bounds, frame: false, fullscreen: place.full });
   ui = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'ui/preload.js'), sandbox: true, contextIsolation: true } });
   win.contentView.addChildView(ui);
   ui.webContents.on('will-navigate', (e) => e.preventDefault());
   ui.webContents.on('before-input-event', shortcut);
-  if (win.isFullScreen()) { /* já ocupa a tela */ } else if (area.width <= 1400 || area.height <= 860) win.maximize(); // telas pequenas
+  if (place.max && !place.full) win.maximize();
   win.on('resize', layout);
+  for (const name of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'restore']) win.on(name, () => { layout(); push(); });
   win.on('leave-full-screen', () => { if (pageFullscreen) { pageFullscreen = false; layout(); } });
   win.on('close', (e) => {
     const n = downloads.active().length;
     if (n && dialog.showMessageBoxSync(win, { type: 'question', message: n > 1 ? `${n} downloads ainda não terminaram` : 'Um download ainda não terminou', detail: 'Fechar agora cancela.', buttons: ['Continuar baixando', 'Fechar mesmo assim'], defaultId: 0, cancelId: 0 }) === 0) { updater.setRestart(false); return e.preventDefault(); }
+    if (!win.isMinimized() && !pageFullscreen) setPref('janela', { ...win.getNormalBounds(), max: win.isMaximized(), full: win.isFullScreen() });
     quitting = true; writeSession(); dropPre(); if (spare) spare.webContents.close(); });
   win.on('closed', () => app.quit());
   app.on('will-quit', () => { if (prefs.keep === 'sair') hist.clear(); hist.close(); updater.finish(); });

@@ -37,6 +37,7 @@ body[data-low=true] #menu span { display: none; } body[data-low=true] #menu { pa
 body { margin: 0;  height: 100vh; font: 13px var(--font, Inter), "Noto Sans", system-ui, sans-serif; background: var(--bg); color: var(--text); overflow: hidden; user-select: none; }
 button { border: 0; background: none; color: inherit; font: inherit; border-radius: 10px; min-width: 34px; height: 34px; padding: 0; }
 button:hover:not(:disabled) { background: var(--hover); }
+button:active:not(:disabled), .item:active { background: var(--line); }
 button:disabled { opacity: .28; }
 :focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
 svg { display: block; width: 20px; height: 20px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -72,10 +73,21 @@ header { position: relative; height: var(--top); border-bottom: 1px solid var(--
 #bar > #update { padding: 0 12px; background: var(--field); color: var(--accent); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 #shield.off { opacity: .4; }
 #menu { display: flex; align-items: center; gap: 6px; padding: 0 12px 0 8px; }
-/* Minimizar e fechar: ocupam o canto da tela e só aparecem com o mouse ali (ou pelo teclado). */
-#window { display: flex; margin-left: auto; opacity: 0; transition: opacity .14s; }
-#window:hover, #window:focus-within { opacity: 1; }
-#window button { width: 52px; height: var(--row); border-radius: 0; }
+/* Minimizar e maximizar ficam à vista; o de fechar só aparece com o mouse no canto (ou pelo teclado). */
+#window { display: flex; flex: none; margin-left: auto; }
+#window button { color: var(--dim); }
+#window button:hover { color: var(--text); }
+#window #quit { opacity: 0; }
+#window:hover #quit, #window #quit:focus-visible { opacity: 1; }
+#max .shrink, body[data-large=true] #max .grow { display: none; }
+body[data-large=true] #max .shrink { display: block; }
+/* A faixa das abas é a barra da janela: o sistema cuida de arrastar, encaixar nas bordas e do clique duplo. */
+#tabrow { -webkit-app-region: drag; }
+#tabrow button, .tab { -webkit-app-region: no-drag; }
+#tabrow::after { content: none; }
+#tabs { margin-right: 0; }
+#new { margin-right: 44px; }
+#window button { width: 46px; height: var(--row); border-radius: 0; }
 #window #quit:hover { background: var(--danger); color: #fff; }
 
 #tabs { display: flex; gap: 2px; min-width: 0; }
