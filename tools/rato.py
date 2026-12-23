@@ -1,4 +1,4 @@
-# Mouse de verdade (XTest) na tela virtual do teste. Uso: rato.py "m 10 20" "d" "u" "s 100" "g 300 40 500" (g = arrasta em ms)
+# Mouse de verdade (XTest) na tela virtual do teste. Uso: rato.py "m 10 20" "d" "u" "s 100" "g 300 40 500" "b 8" (g = arrasta em ms; b = clica com o botão: 8 volta, 9 avança)
 import ctypes, sys, time, os
 assert os.environ.get('DISPLAY') not in (None, ':0', ':0.0'), 'só na tela virtual'
 X = ctypes.CDLL('libX11.so.6'); T = ctypes.CDLL('libXtst.so.6'); X.XOpenDisplay.restype = ctypes.c_void_p; d = ctypes.c_void_p(X.XOpenDisplay(None)); pos = [0, 0]
@@ -10,5 +10,7 @@ for a in sys.argv[1:]:
         x0, y0 = pos; k = max(2, int(n[2] / 12))
         for i in range(1, k + 1): move(x0 + (n[0] - x0) * i / k, y0 + (n[1] - y0) * i / k); time.sleep(.012)
     elif c in 'du': T.XTestFakeButtonEvent(d, 1, c == 'd', 0); X.XFlush(d)
+    elif c == 'b':
+        for on in (True, False): T.XTestFakeButtonEvent(d, int(n[0]), on, 0); X.XFlush(d); time.sleep(.03)
     elif c == 's': time.sleep(n[0] / 1000)
 X.XSync(d, 0)

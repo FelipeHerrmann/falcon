@@ -387,22 +387,37 @@ function colorField(value, label, change) {
   hex.oninput = () => { const v = hex.value.startsWith('#') ? hex.value : `#${hex.value}`; if (/^#[0-9a-f]{6}$/i.test(v)) { pick.value = v; change(v.toLowerCase()); } };
   return el('div', { className: 'controls' }, pick, hex);
 }
+// Ícones das configurações: só o traçado, desenhado com o mesmo estilo dos botões da barra.
+const ICONS = {
+  abrir: 'M12 4.5v7M7.8 7.2a6.8 6.8 0 1 0 8.4 0', aparencia: 'M12 4.5a7.5 7.5 0 1 0 0 15c1.3 0 1.8-.9 1.4-1.900-.5-1.300.2-2.300 1.600-2.300h1.700a2.800 2.800 0 0 0 2.800-2.800C19.500 8 16.200 4.500 12 4.500M8.300 11.800h.01M10.300 8.500h.01M14.200 8.500h.01', velocidade: 'M13 4 6.500 13.500H12L11 20l6.500-9.500H12z',
+  privacidade: 'M12 4.5 6 6.800v4.700c0 3.700 2.500 6.600 6 8 3.500-1.400 6-4.300 6-8V6.800zM9.500 12l1.800 1.800 3.300-3.600', atualizacoes: 'M18.500 10.500A6.800 6.800 0 0 0 6.300 8.200M5.500 5v3.500H9M5.500 13.500a6.800 6.800 0 0 0 12.200 2.300M18.500 19v-3.500H15',
+  janela: 'M6 5.500h12a1.500 1.500 0 0 1 1.500 1.500v10a1.500 1.500 0 0 1-1.500 1.500H6A1.500 1.500 0 0 1 4.500 17V7A1.500 1.500 0 0 1 6 5.500M4.500 9.500h15', modo: 'M18.800 14A7.200 7.200 0 0 1 10 5.200 7.200 7.200 0 1 0 18.800 14', gota: 'M12 4.500c3 3.300 5 5.800 5 8.500a5 5 0 0 1-10 0c0-2.700 2-5.200 5-8.500',
+  pincel: 'm14.500 6.500 3 3M5.500 18.500l.8-3.800 9.200-9.200a1.400 1.400 0 0 1 2 0l1 1a1.400 1.400 0 0 1 0 2l-9.200 9.200z', letra: 'M6 18.500 11.300 5.500h1.400L18 18.500M8 14h8', relogio: 'M12 4.500a7.500 7.500 0 1 0 0 15 7.500 7.500 0 0 0 0-15M12 8v4.200l2.700 1.800', altura: 'M12 4.500v15M9 7.500l3-3 3 3M9 16.500l3 3 3-3',
+  estrela: 'm12 4.800 2.200 4.600 5 .7-3.600 3.500.9 5-4.500-2.400-4.500 2.400.9-5-3.600-3.500 5-.7z', escudo: 'M12 4.500 6 6.800v4.700c0 3.700 2.500 6.600 6 8 3.500-1.400 6-4.300 6-8V6.800z', contraste: 'M12 4.500a7.500 7.500 0 1 0 0 15 7.500 7.500 0 0 0 0-15v15M12 9h5.800M12 12h7.400M12 15h5.800', grade: 'M5.500 5.500h5v5h-5zM13.500 5.500h5v5h-5zM5.500 13.500h5v5h-5zM13.500 13.500h5v5h-5z', desfazer: 'M8.500 6 5 9.500 8.500 13M5 9.500h9a4.500 4.500 0 0 1 0 9h-3',
+  busca: 'M10.800 17a6.200 6.200 0 1 0 0-12.400 6.200 6.200 0 0 0 0 12.400M15.400 15.400l4.100 4.100', globo: 'M12 4.500a7.500 7.500 0 1 0 0 15 7.500 7.500 0 0 0 0-15M4.500 12h15M12 4.500c4.500 4.500 4.500 10.500 0 15-4.500-4.500-4.500-10.500 0-15', lixo: 'M5.500 7.500h13M9.500 7.500V5h5v2.500M7.200 7.500l.8 11h8l.8-11M10.500 11v4.500M13.500 11v4.500', biscoito: 'M12 4.500a7.500 7.500 0 1 0 7.500 7.500 3 3 0 0 1-3.700-3.700A3 3 0 0 1 12 4.500M9 10.500h.01M9.800 15h.01M14.300 14.300h.01', info: 'M12 4.500a7.500 7.500 0 1 0 0 15 7.500 7.500 0 0 0 0-15M12 11.200v4.600M12 8.300h.01', seta: 'm8.500 10.500 3.500 3.500 3.500-3.500',
+};
+function glyph(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); path.setAttribute('d', ICONS[name]); svg.append(path);
+  return svg;
+}
+let section = 'abrir'; // seção aberta; continua a mesma ao voltar para as configurações
 async function drawSettings() {
   const v = await nav.ask('settings');
   const set = (name, value) => { nav.cmd('setting', { name, value }); v[name] = value; };
-  const line = (title, note, control) => el('div', { className: 'option' }, el('div', {}, el('b', { textContent: title }), el('small', { textContent: note })), control);
+  const line = (sign, title, note, control) => el('div', { className: 'option' }, ...(sign ? [el('span', { className: 'sign' }, glyph(sign))] : []), el('div', { className: 'about' }, el('b', { textContent: title }), el('small', { textContent: note })), control);
   const pickOne = (name, list, label) => {
     const box = el('div', { className: name === 'color' ? 'colors' : 'choice' });
     const mark = () => { for (const b of box.children) b.setAttribute('aria-pressed', String(b.dataset.v === v[name])); };
     for (const [id, text] of list) {
-      const b = el('button', { textContent: name === 'color' ? '' : text, title: text, onclick: () => { set(name, id); mark(); if (name === 'color') after(); } });
+      const b = el('button', { textContent: text, title: text, onclick: () => { set(name, id); mark(); if (name === 'color') after(); } });
       b.dataset.v = id; b.setAttribute('aria-label', text); box.append(b);
     }
     box.setAttribute('aria-label', label); mark();
     return box;
   };
-  const menu = (name, list, label) => { const m = el('select', { onchange: () => { set(name, m.value); if (name === 'start') drawStart(); } }, ...list.map(([id, text]) => el('option', { value: id, textContent: text }))); m.value = v[name]; m.setAttribute('aria-label', label); return m; };
-  const check = (name, label) => { const c = el('input', { type: 'checkbox', checked: v[name], onchange: () => set(name, c.checked) }); c.setAttribute('aria-label', label); return c; };
+  const menu = (name, list, label) => { const m = el('select', { onchange: () => { set(name, m.value); if (name === 'start') drawStart(); } }, ...list.map(([id, text]) => el('option', { value: id, textContent: text }))); m.value = v[name]; m.setAttribute('aria-label', label); return el('span', { className: 'select' }, m, glyph('seta')); };
+  const check = (name, label) => { const c = el('input', { type: 'checkbox', className: 'switch', checked: v[name], onchange: () => set(name, c.checked) }); c.setAttribute('role', 'switch'); c.setAttribute('aria-label', label); return c; };
   const after = () => setTimeout(drawSettings, 80);
   const size = () => {
     const out = el('output', { textContent: `${v.barSize} px` }), bar = el('input', { type: 'range', min: v.bar[0], max: v.bar[1], step: 1, value: v.barSize });
@@ -418,8 +433,8 @@ async function drawSettings() {
     preview = true;
     const box = el('div', { className: 'editor' }), name = el('input', { className: 'name', value: t.name, maxLength: 30, placeholder: 'Nome do tema' });
     name.setAttribute('aria-label', 'Nome do tema');
-    const part = (key, title, note) => line(title, note, colorField(t[key], title, (c) => { t[key] = c; paint(t); }));
-    box.append(line('Nome', '', name), part('bg', 'Fundo', 'Barra de endereço e nova aba'), part('strip', 'Faixa das abas', ''), part('text', 'Texto', ''), part('accent', 'Destaque', 'Relógio, foco e estrela'),
+    const part = (key, title, note) => line('', title, note, colorField(t[key], title, (c) => { t[key] = c; paint(t); }));
+    box.append(line('', 'Nome', '', name), part('bg', 'Fundo', 'Barra de endereço e nova aba'), part('strip', 'Faixa das abas', ''), part('text', 'Texto', ''), part('accent', 'Destaque', 'Relógio, foco e estrela'),
       el('div', { className: 'row' }, button('Salvar tema', () => { preview = false; nav.cmd('saveTheme', { ...t, name: name.value }); after(); }), button('Cancelar', () => { preview = false; paint(state.custom, state.accent); after(); })));
     paint(t);
     $('mine').replaceChildren(box); name.focus();
@@ -457,43 +472,63 @@ async function drawSettings() {
   };
   drawStart();
   preview = false; paint(own, v.accent);
-  $('settings').replaceChildren(
-    el('h1', { textContent: 'Configurações' }),
-    el('h2', { textContent: 'Ao abrir o Falcon' }),
-    line('Começar com', 'Vale na próxima vez que você abrir', menu('start', [['continuar', 'De onde parei'], ['nova', 'Uma nova guia'], ['pagina', 'Uma página específica'], ['conjunto', 'Um conjunto de abas']], 'Começar com')),
-    startBox,
-    line('Janela', 'Em tela cheia (F11) não dá para arrastar a janela', menu('windowMode', [['ultima', 'Como deixei ao fechar'], ['maximizada', 'Maximizada'], ['cheia', 'Em tela cheia']], 'Janela')),
-    el('h2', { textContent: 'Aparência' }),
-    line('Modo', 'Vale também para os sites que têm versão escura', pickOne('theme', [['dark', 'Escuro'], ['light', 'Claro'], ['system', 'Do sistema']], 'Modo')),
-    line('Cor do tema', 'Void é o mais escuro: preto puro e texto suave', pickOne('color', [['areia', 'Areia'], ['oceano', 'Oceano'], ['floresta', 'Floresta'], ['vinho', 'Vinho'], ['violeta', 'Violeta'], ['grafite', 'Grafite'], ['preto', 'Contraste'], ['void', 'Void']], 'Cor do tema')),
-    el('div', { className: 'option mine' }, el('b', { textContent: 'Meus temas' }), mine),
-    ...(own ? [] : [line('Cor do destaque', v.accent ? 'Escolhida por você' : 'A do próprio tema', el('div', { className: 'controls' }, ...(v.accent ? [button('Usar a do tema', () => { set('accent', ''); after(); })] : []), colorField(v.accent || current('--accent'), 'Cor do destaque', (c) => { paint(null, c); clearTimeout(picking); picking = setTimeout(() => { picking = 0; set('accent', c); }, 200); })))]),
-    line('Fonte', 'Na interface do navegador; os sites usam as deles', menu('font', [['sistema', 'Do sistema'], ['inter', 'Inter'], ['manrope', 'Manrope'], ['outfit', 'Outfit'], ['grotesk', 'Space Grotesk'], ['mono', 'JetBrains Mono'], ['lora', 'Lora (serifada)']], 'Fonte')),
-    line('Relógio da nova aba', '', menu('clock', [['moderno', 'Moderno'], ['contorno', 'Contorno'], ['fino', 'Fino'], ['analogico', 'Analógico'], ['oculto', 'Ocultar']], 'Relógio da nova aba')),
-    line('Altura da barra', 'Abas, endereço e botões acompanham', size()),
-    line('Barra de favoritos', 'Aparece quando você tem algum favorito', check('favBar', 'Barra de favoritos')),
-    line('Escudo do bloqueador', 'Mostra na barra quantos anúncios foram bloqueados. O bloqueio funciona mesmo sem ele', check('showShield', 'Escudo do bloqueador')),
-    line('Escurecer todos os sites', 'Alguns podem ficar estranhos. Vale ao reabrir o navegador', check('forceDark', 'Escurecer todos os sites')),
-    line('Sites mais visitados na nova aba', '', check('showSites', 'Sites mais visitados na nova aba')),
-    ...(v.hidden ? [line('Sites removidos da nova aba', `${v.hidden} no total`, button('Trazer de volta', () => { nav.cmd('restoreSites'); setTimeout(drawSettings, 50); }))] : []),
-    el('h2', { textContent: 'Velocidade' }),
-    line('Páginas prontas antes do clique', 'Máximo abre várias e usa mais RAM e internet. Equilibrado abre uma por vez', pickOne('speed', [['maximo', 'Máximo'], ['equilibrado', 'Equilibrado'], ['desligado', 'Desligado']], 'Páginas prontas antes do clique')),
-    line('Previsões do Google', 'Envia ao Google o que você digita na barra, para sugerir sites e pesquisas', check('suggestions', 'Previsões do Google')),
-    line('DNS', '', menu('dns', v.dnsList, 'DNS')),
-    el('h2', { textContent: 'Histórico e privacidade' }),
-    line('Guardar histórico', 'Prazos novos apagam o que for mais antigo na próxima abertura', menu('keep', [['sempre', 'Sempre'], ['90', 'Por 90 dias'], ['30', 'Por 30 dias'], ['7', 'Por 7 dias'], ['sair', 'Apagar tudo ao fechar'], ['nunca', 'Não guardar novas visitas']], 'Guardar histórico')),
-    line('Apagar histórico', 'Escolha o período', button('Apagar…', () => nav.ask('clearHistory'))),
-    line('Cookies e dados dos sites', 'Sai de todas as contas', button('Limpar…', async (e) => { const b = e.target; if (await nav.ask('clearData')) b.textContent = 'Limpo'; })),
-    el('h2', { textContent: 'Atualizações' }),
-    ...(v.canUpdate ? [
-      line('Versões novas', 'Procura no GitHub ao abrir e a cada 6 horas', menu('updates', [['avisar', 'Avisar e esperar meu clique'], ['auto', 'Baixar sozinho'], ['nunca', 'Não procurar']], 'Versões novas')),
-      line(`Você tem o Falcon ${v.version}`, '', el('div', { className: 'controls' }, button('O que mudou', () => nav.cmd('releasePage')), button('Procurar agora', async (e) => {
+  const card = (title, ...rows) => el('div', { className: 'group' }, ...(title ? [el('h3', { textContent: title })] : []), el('div', { className: 'card' }, ...rows));
+  const danger = (text, fn) => Object.assign(button(text, fn), { className: 'danger' });
+  const sections = [
+    ['abrir', 'Ao abrir', 'O que aparece quando o Falcon começa', () => [card('',
+      line('abrir', 'Começar com', 'Vale na próxima vez que você abrir', menu('start', [['continuar', 'De onde parei'], ['nova', 'Uma nova guia'], ['pagina', 'Uma página específica'], ['conjunto', 'Um conjunto de abas']], 'Começar com')),
+      startBox,
+      line('janela', 'Janela', 'Em tela cheia (F11) não dá para arrastar a janela', menu('windowMode', [['ultima', 'Como deixei ao fechar'], ['maximizada', 'Maximizada'], ['cheia', 'Em tela cheia']], 'Janela')))]],
+    ['aparencia', 'Aparência', 'Cores, letras e o que fica à vista', () => [
+      card('Tema',
+        line('modo', 'Modo', 'Vale também para os sites que têm versão escura', pickOne('theme', [['dark', 'Escuro'], ['light', 'Claro'], ['system', 'Do sistema']], 'Modo')),
+        el('div', { className: 'option tall' }, line('gota', 'Cor do tema', 'Void é o mais escuro: preto puro e texto suave', ''), pickOne('color', [['areia', 'Areia'], ['oceano', 'Oceano'], ['floresta', 'Floresta'], ['vinho', 'Vinho'], ['violeta', 'Violeta'], ['grafite', 'Grafite'], ['preto', 'Contraste'], ['void', 'Void']], 'Cor do tema')),
+        el('div', { className: 'option tall' }, line('aparencia', 'Meus temas', 'Escolha cada cor do seu jeito', ''), mine),
+        ...(own ? [] : [line('pincel', 'Cor do destaque', v.accent ? 'Escolhida por você' : 'A do próprio tema', el('div', { className: 'controls' }, ...(v.accent ? [button('Usar a do tema', () => { set('accent', ''); after(); })] : []), colorField(v.accent || current('--accent'), 'Cor do destaque', (c) => { paint(null, c); clearTimeout(picking); picking = setTimeout(() => { picking = 0; set('accent', c); }, 200); })))])),
+      card('Barra e letras',
+        line('letra', 'Fonte', 'Na interface do navegador; os sites usam as deles', menu('font', [['sistema', 'Do sistema'], ['inter', 'Inter'], ['manrope', 'Manrope'], ['outfit', 'Outfit'], ['grotesk', 'Space Grotesk'], ['mono', 'JetBrains Mono'], ['lora', 'Lora (serifada)']], 'Fonte')),
+        line('altura', 'Altura da barra', 'Abas, endereço e botões acompanham', size()),
+        line('estrela', 'Barra de favoritos', 'Aparece quando você tem algum favorito', check('favBar', 'Barra de favoritos')),
+        line('escudo', 'Escudo do bloqueador', 'Mostra na barra quantos anúncios foram bloqueados. O bloqueio funciona mesmo sem ele', check('showShield', 'Escudo do bloqueador'))),
+      card('Nova aba e sites',
+        line('relogio', 'Relógio da nova aba', '', menu('clock', [['moderno', 'Moderno'], ['contorno', 'Contorno'], ['fino', 'Fino'], ['analogico', 'Analógico'], ['oculto', 'Ocultar']], 'Relógio da nova aba')),
+        line('grade', 'Sites mais visitados na nova aba', '', check('showSites', 'Sites mais visitados na nova aba')),
+        ...(v.hidden ? [line('desfazer', 'Sites removidos da nova aba', `${v.hidden} no total`, button('Trazer de volta', () => { nav.cmd('restoreSites'); setTimeout(drawSettings, 50); }))] : []),
+        line('contraste', 'Escurecer todos os sites', 'Alguns podem ficar estranhos. Vale ao reabrir o navegador', check('forceDark', 'Escurecer todos os sites')))]],
+    ['velocidade', 'Velocidade', 'Quanto o Falcon se adianta por você', () => [card('',
+      line('velocidade', 'Páginas prontas antes do clique', 'Máximo abre várias e usa mais RAM e internet. Equilibrado abre uma por vez', pickOne('speed', [['maximo', 'Máximo'], ['equilibrado', 'Equilibrado'], ['desligado', 'Desligado']], 'Páginas prontas antes do clique')),
+      line('busca', 'Previsões do Google', 'Envia ao Google o que você digita na barra, para sugerir sites e pesquisas', check('suggestions', 'Previsões do Google')),
+      line('globo', 'DNS', 'Quem encontra o endereço dos sites', menu('dns', v.dnsList, 'DNS')))]],
+    ['privacidade', 'Privacidade', 'O que fica guardado neste computador', () => [card('',
+      line('relogio', 'Guardar histórico', 'Prazos novos apagam o que for mais antigo na próxima abertura', menu('keep', [['sempre', 'Sempre'], ['90', 'Por 90 dias'], ['30', 'Por 30 dias'], ['7', 'Por 7 dias'], ['sair', 'Apagar tudo ao fechar'], ['nunca', 'Não guardar novas visitas']], 'Guardar histórico')),
+      line('lixo', 'Apagar histórico', 'Escolha o período', danger('Apagar…', () => nav.ask('clearHistory'))),
+      line('biscoito', 'Cookies e dados dos sites', 'Sai de todas as contas', danger('Limpar…', async (e) => { const b = e.target; if (await nav.ask('clearData')) b.textContent = 'Limpo'; })))]],
+    ['atualizacoes', 'Atualizações', 'A versão que você usa e as próximas', () => [card('', ...(v.canUpdate ? [
+      line('atualizacoes', 'Versões novas', 'Procura no GitHub ao abrir e a cada 6 horas', menu('updates', [['avisar', 'Avisar e esperar meu clique'], ['auto', 'Baixar sozinho'], ['nunca', 'Não procurar']], 'Versões novas')),
+      line('info', `Você tem o Falcon ${v.version}`, '', el('div', { className: 'controls' }, button('O que mudou', () => nav.cmd('releasePage')), button('Procurar agora', async (e) => {
         const b = e.target; b.disabled = true; b.textContent = 'Procurando…';
         const r = await nav.ask('checkUpdate');
         b.disabled = false; b.textContent = r === 'nova' ? 'Versão nova: veja o botão no topo' : r === 'atual' ? 'Você já tem a mais recente' : 'Não deu para procurar agora';
       }))),
-    ] : [line(`Falcon ${v.version}`, 'Aberto direto do código: atualize pelo Git', '')]),
-  );
+    ] : [line('info', `Falcon ${v.version}`, 'Aberto direto do código: atualize pelo Git', '')]))]],
+  ];
+  const top = $('sbody')?.scrollTop || 0; // redesenhar ao trocar de cor não pode perder o lugar
+  const body = el('div', { id: 'sbody' }), side = el('nav', { id: 'snav' }, el('h1', { textContent: 'Configurações' }));
+  const show = (id) => {
+    section = id;
+    for (const b of side.querySelectorAll('button')) if (b.dataset.v === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    for (const p of body.children) p.hidden = p.dataset.v !== id;
+    body.scrollTop = 0;
+  };
+  for (const [id, title, note, rows] of sections) {
+    const go = el('button', { title }, glyph(id), el('span', { textContent: title })), page = el('div', {}, el('h2', { textContent: title }), el('p', { textContent: note }), ...rows());
+    go.setAttribute('aria-label', title); go.dataset.v = page.dataset.v = id;
+    press(go, () => show(id));
+    side.append(go); body.append(page);
+  }
+  show(section);
+  $('settings').replaceChildren(side, body);
+  body.scrollTop = top;
 }
 $('min').onclick = () => nav.cmd('minimize');
 $('max').onclick = () => nav.cmd('maximize');

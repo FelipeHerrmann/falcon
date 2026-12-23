@@ -641,6 +641,7 @@ function wire(tab, wc) {
   wc.on('found-in-page', (_e, r) => ui.webContents.send('found', { current: r.activeMatchOrdinal, total: r.matches }));
   wc.on('context-menu', (_e, p) => contextMenu(tab, wc, p));
   wc.on('before-input-event', shortcut);
+  wc.on('before-mouse-event', sideButtons);
   wc.on('will-prevent-unload', (e) => {
     const r = dialog.showMessageBoxSync(win, {
       type: 'question', message: 'Sair desta página?', detail: 'As alterações podem não ter sido salvas.',
@@ -699,6 +700,14 @@ function shortcut(event, input) {
   let run = map[`${mod}+${k}`];
   if (!run && mod === 'C' && /^[1-9]$/.test(k)) run = () => activate((k === '9' ? tabs.at(-1) : tabs[k - 1])?.id);
   if (run) { event.preventDefault(); run(); }
+}
+
+// Botões laterais do mouse: voltam e avançam ao apertar, na página, nos quadros dela e na barra.
+function sideButtons(event, mouse) {
+  if ((mouse.button !== 'back' && mouse.button !== 'forward') || !/^mouse(Down|Up)$/.test(mouse.type)) return;
+  event.preventDefault();
+  const step = mouse.button === 'back' ? -1 : 1;
+  if (mouse.type === 'mouseDown' && (step < 0 ? canBack : canForward)(active())) go(step);
 }
 
 // ---------- comandos vindos da interface ----------
@@ -1128,6 +1137,7 @@ app.whenReady().then(async () => {
   win.contentView.addChildView(ui);
   ui.webContents.on('will-navigate', (e) => e.preventDefault());
   ui.webContents.on('before-input-event', shortcut);
+  ui.webContents.on('before-mouse-event', sideButtons);
   if (place.max && !place.full) win.maximize();
   win.on('resize', layout);
   for (const name of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'restore']) win.on(name, () => { layout(); push(); });

@@ -29,6 +29,7 @@
     "novidades": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/novidades.mjs",
     "abertura": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/abertura.mjs",
     "atualizacao": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/atualizacao.mjs",
+    "laterais": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/laterais.mjs",
     "janela": "tools/janela.sh"
   },
   "devDependencies": {

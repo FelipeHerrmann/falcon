@@ -23,7 +23,7 @@ Funciona em Linux de 64 bits (x86_64). Foi testado no Linux Mint com XFCE.
 - Histórico por data ou por site, com prazo para apagar, downloads e busca na página.
 - Vídeo decodificado pela placa de vídeo, quando ela aceita. O YouTube abre em H.264; `NAV_VIDEO=av1` troca para AV1.
 
-Atalhos: `Ctrl+T` nova aba, `Ctrl+D` guarda nos favoritos, `Ctrl+Shift+B` mostra a barra deles, `Ctrl+H` histórico, `Ctrl+,` configurações, `Ctrl+F` busca, `F11` tela cheia. Arraste a janela pela faixa das abas; nas bordas da tela ela se encaixa, e o clique duplo maximiza. Para fechar, leve o mouse ao canto superior direito.
+Atalhos: `Ctrl+T` nova aba, `Ctrl+D` guarda nos favoritos, `Ctrl+Shift+B` mostra a barra deles, `Ctrl+H` histórico, `Ctrl+,` configurações, `Ctrl+F` busca, `F11` tela cheia. Os botões laterais do mouse voltam e avançam. Arraste a janela pela faixa das abas; nas bordas da tela ela se encaixa, e o clique duplo maximiza. Para fechar, leve o mouse ao canto superior direito.
 
 ## O que você precisa saber
 
