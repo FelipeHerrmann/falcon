@@ -15,7 +15,7 @@ const downloads = require('./downloads');
 const installer = require('./instalar');
 const { OPTIONS, prefs, loadPrefs, setPref } = require('./prefs');
 
-const TOP = 84; // abas + barra; mesmo valor no ui.css
+const barHeight = () => (prefs.compact ? 64 : 84); // abas + barra; mesmos valores no ui.css
 const SUSPEND_AFTER = Number(process.env.NAV_SUSPEND_MS) || 10 * 60 * 1000;
 
 if (process.env.NAV_USER_DATA) app.setPath('userData', process.env.NAV_USER_DATA);
@@ -74,7 +74,7 @@ function push() {
       blocked: cur?.blocked || 0,
       blocking: blocker ? blocker.isOn(cur?.url) : false,
       ready: !!blocker, download: downloads.summary(),
-      page: cur?.page || '', theme: prefs.theme, color: prefs.color,
+      page: cur?.page || '', theme: prefs.theme, color: prefs.color, font: prefs.font, clock: prefs.clock, compact: prefs.compact,
     });
   }, 30);
 }
@@ -99,7 +99,7 @@ let overlay = 0; // altura das sugestões ou do pedido de senha, por cima da pá
 function placeUi() {
   const extra = overlay && active()?.url && !active().error && !pageFullscreen ? Math.min(400, overlay) : 0;
   const { width, height } = win.getContentBounds();
-  ui.setBounds({ x: 0, y: 0, width, height: extra ? TOP + extra : height });
+  ui.setBounds({ x: 0, y: 0, width, height: extra ? barHeight() + extra : height });
 }
 // O Chromium não desenha páginas totalmente cobertas. A pré-aberta fica com 1 pixel no canto
 // da janela, no tamanho real, para já estar desenhada quando for usada.
@@ -109,13 +109,13 @@ function placePre() {
   // Cada uma fica com um pixel próprio; a última da lista entra primeiro, por baixo.
   for (let i = list.length - 1; i >= 0; i--) {
     win.contentView.addChildView(list[i].view);
-    list[i].view.setBounds({ x: width - 1, y: height - 1 - i, width, height: Math.max(0, height - TOP) });
+    list[i].view.setBounds({ x: width - 1, y: height - 1 - i, width, height: Math.max(0, height - barHeight()) });
   }
 }
 function layout() {
   const { width, height } = win.getContentBounds();
   placeUi();
-  const top = pageFullscreen ? 0 : TOP;
+  const top = pageFullscreen ? 0 : barHeight();
   const tab = active();
   for (const t of tabs) {
     if (!t.view) continue;
@@ -131,7 +131,7 @@ function createTab({ url = '', title = '', icon = '', background = false, load =
   const tab = {
     id: nextId++, url, title: title || url || (PAGES[page] || 'Nova aba'), icon, view: null, history: null,
     loading: false, error: null, blocked: 0, lastActive: Date.now(),
-    likely: 0, back: [], fwd: [], page, recorded: restored ? url : '', typed: false,
+    likely: 0, scrolled: 0, back: [], fwd: [], page, recorded: restored ? url : '', typed: false,
   };
   if (!url && !page) preconnect(SEARCH); // nova aba: deixa o buscador conectado
   const at = after ? tabs.indexOf(after) + 1 : tabs.length;
@@ -327,6 +327,7 @@ function navigate(input) {
   if (tab.page) Object.assign(tab, { page: '', url: '' });
   dropForward(tab);
   tab.typed = true;
+  dropOthers(url);
   if (!adopt(tab, url)) {
     Object.assign(tab, { error: null, url, history: null });
     const wc = ensureView(tab);
@@ -377,6 +378,8 @@ function dropKind(kind, keep = new Set()) {
   for (const [url, w] of waiting) if (w.kind === kind && !keep.has(url)) { clearTimeout(w.timer); waiting.delete(url); }
   for (const p of [...pool.values()]) if (p.kind === kind && !keep.has(p.url)) drop(p);
 }
+// Vai abrir esta página: só ela continua pronta. (Num clique, este aviso chega antes de a página pronta ser usada.)
+function dropOthers(url) { likelyRun++; for (const kind in PRIORITY) dropKind(kind, new Set([url])); }
 function dropPre() { for (const kind in PRIORITY) dropKind(kind); }
 // Já carregada: congela para não gastar processador enquanto espera.
 function park(p) {
@@ -402,6 +405,13 @@ function prerender(url, { delay = 60, referrer = '', from = null, kind = 'mouse'
   if (have && PRIORITY[have.kind] >= PRIORITY[kind]) { have.at = Date.now(); return; }
   if (pool.has(url)) { have.kind = kind; have.at = Date.now(); return; }
   if (have) clearTimeout(have.timer);
+  if (kind === 'mouse') {
+    // O alvo mudou: o que ainda carregava para o alvo anterior para já; das prontas, fica só a mais recente.
+    const old = [...pool.values()].filter((p) => p.kind === 'mouse').sort((a, b) => b.at - a.at);
+    old.forEach((p, i) => { if (!p.done || i > 0) drop(p); });
+    // Rolando, os links passam embaixo do mouse parado: espera a página parar.
+    if (from && Date.now() - (active()?.scrolled || 0) < 500) delay = Math.max(delay, 450);
+  }
   if (kind === 'mouse') for (const [u, w] of waiting) if (w.kind === 'mouse') { clearTimeout(w.timer); waiting.delete(u); }
   const turn = { kind, at: Date.now() };
   waiting.set(url, turn);
@@ -457,11 +467,14 @@ async function openLikely(tab, wc, urls) {
   for (const url of want) {
     if (!still() || (!pool.has(url) && tab.likely >= 12)) return; // teto por página, para quem rola muito
     if (pool.has(url)) continue;
+    while (still() && Date.now() - tab.scrolled < 900) await new Promise((r) => setTimeout(r, 200)); // rolagem primeiro
+    if (!still()) return;
     tab.likely++;
     prerender(url, { delay: 0, referrer: originOf(tab.url) + '/', from: wc, kind: 'pagina' });
     for (let i = 0; i < 30 && still() && (waiting.has(url) || (pool.has(url) && !pool.get(url).done)); i++) await new Promise((r) => setTimeout(r, 200));
   }
 }
+ipcMain.on('rolando', (e) => { const tab = active(); if (tab && live(tab) === e.sender) tab.scrolled = Date.now(); });
 ipcMain.on('provaveis', (e, urls) => {
   const tab = active();
   if (Array.isArray(urls) && tab && !tab.loading && live(tab) === e.sender && e.senderFrame === e.sender.mainFrame) openLikely(tab, e.sender, urls.slice(0, 12).map(String));
@@ -703,6 +716,8 @@ const commands = {
     if (name === 'dns' && Object.hasOwn(DNS, value)) { prefs.dnsEscolhido = true; setPref('dns', value); applyDns(); }
     else if (Object.hasOwn(OPTIONS, name) && OPTIONS[name].includes(value)) setPref(name, value);
     if (name === 'speed') dropPre();
+    if (name === 'color' && value === 'void') setPref('theme', 'dark');
+    if (name === 'compact') layout();
     push();
   },
   settingsPage: () => openPage('settings'),
@@ -912,6 +927,8 @@ app.on('login', (e, wc, details, info, reply) => {
 
 app.on('web-contents-created', (_e, wc) => {
   wc.on('did-start-navigation', (d) => {
+    // Outra página vai abrir nesta aba: o que estava sendo preparado não pode disputar rede e processador com ela.
+    if (d.isMainFrame && !d.isSameDocument && activeId && live(active()) === wc) dropOthers(d.url);
     if (!d.isMainFrame || d.isSameDocument || !UA.full || wc.session !== session.fromPartition('persist:web')) return;
     if (wc.getUserAgent() !== uaFor(d.url)) wc.setUserAgent(uaFor(d.url));
   });
@@ -995,7 +1012,7 @@ app.whenReady().then(async () => {
   if (turbo.on('dns')) applyDns();
 
   const area = screen.getPrimaryDisplay().workAreaSize;
-  win = new BaseWindow({ width: Math.min(1280, area.width), height: Math.min(820, area.height), minWidth: 480, minHeight: 320, title: 'Falcon', backgroundColor: nativeTheme.shouldUseDarkColors ? '#131315' : '#f8f7f5', fullscreen: !process.env.NAV_JANELA });
+  win = new BaseWindow({ width: Math.min(1280, area.width), height: Math.min(820, area.height), minWidth: 480, minHeight: 320, title: 'Falcon', backgroundColor: prefs.color === 'void' ? '#000' : nativeTheme.shouldUseDarkColors ? '#131315' : '#f8f7f5', fullscreen: !process.env.NAV_JANELA });
   ui = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'ui/preload.js'), sandbox: true, contextIsolation: true } });
   win.contentView.addChildView(ui);
   ui.webContents.on('will-navigate', (e) => e.preventDefault());

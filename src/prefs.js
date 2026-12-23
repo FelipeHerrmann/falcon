@@ -5,17 +5,20 @@ const path = require('node:path');
 
 const file = () => path.join(app.getPath('userData'), 'preferencias.json');
 const prefs = { theme: 'dark', forceDark: false, showSites: true, hiddenSites: [], dns: 'rede', dnsEscolhido: false,
-  color: 'areia', speed: 'maximo', suggestions: true, keep: 'sempre' };
+  color: 'areia', speed: 'maximo', suggestions: true, keep: 'sempre',
+  font: 'sistema', clock: 'moderno', compact: false };
+const DEFAULTS = { ...prefs };
 // Opções da página de configurações e os valores aceitos.
 const OPTIONS = {
-  theme: ['dark', 'light', 'system'], color: ['areia', 'oceano', 'floresta', 'vinho', 'violeta', 'grafite', 'preto'],
+  theme: ['dark', 'light', 'system'], color: ['areia', 'oceano', 'floresta', 'vinho', 'violeta', 'grafite', 'preto', 'void'],
+  font: ['sistema', 'inter', 'manrope', 'outfit', 'grotesk', 'mono', 'lora'], clock: ['moderno', 'contorno', 'fino', 'analogico', 'oculto'], compact: [true, false],
   speed: ['maximo', 'equilibrado', 'desligado'], keep: ['sempre', '90', '30', '7', 'sair', 'nunca'],
   forceDark: [true, false], showSites: [true, false], suggestions: [true, false],
 };
 
 function loadPrefs() {
   try { Object.assign(prefs, JSON.parse(fs.readFileSync(file(), 'utf8'))); } catch { /* primeira execução */ }
-  for (const [name, values] of Object.entries(OPTIONS)) if (!values.includes(prefs[name])) prefs[name] = { theme: 'dark', color: 'areia', speed: 'maximo', keep: 'sempre', showSites: true, suggestions: true }[name] ?? false;
+  for (const [name, values] of Object.entries(OPTIONS)) if (!values.includes(prefs[name])) prefs[name] = DEFAULTS[name];
   if (!Array.isArray(prefs.hiddenSites)) prefs.hiddenSites = [];
   if (!prefs.dnsEscolhido) prefs.dns = 'rede'; // antes, o Google era gravado como padrão sem ninguém escolher
   nativeTheme.themeSource = prefs.theme;

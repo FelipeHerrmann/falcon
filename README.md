@@ -16,7 +16,7 @@ Funciona em Linux de 64 bits (x86_64). Foi testado no Linux Mint com XFCE.
 - Abas paradas congelam e depois saem da memória. Voltam ao clicar, ou antes, ao passar o mouse.
 - Páginas prontas antes do clique: os links em maior destaque, os que o mouse procura e os endereços que você está digitando.
 - Autocompletar com o seu histórico, centenas de sites conhecidos e previsões do Google.
-- Sete cores de tema, nos modos claro e escuro.
+- Oito temas, nos modos claro e escuro, incluindo o Void, de preto puro. Também dá para trocar a fonte e o relógio e usar o modo compacto.
 - Histórico por data ou por site, com prazo para apagar, downloads e busca na página.
 - Vídeo decodificado pela placa de vídeo, quando ela aceita. O YouTube abre em H.264; `NAV_VIDEO=av1` troca para AV1.
 
@@ -54,5 +54,7 @@ Isso mantém seus dados. Para apagá-los também, remova `~/.config/navegador-le
 - `npm run comparar`: compara 10 sites com o Chrome
 - `npm run appimage`: gera o AppImage em `dist/`
 - `npm run instalar`: instala direto do código
+
+Fontes embutidas: Inter, Manrope, Outfit, Space Grotesk, JetBrains Mono e Lora (SIL Open Font License, textos em `src/ui/fontes`).
 
 Bloqueador: [Ghostery Adblocker](https://github.com/ghostery/adblocker) (MPL-2.0). Motor: [Electron](https://www.electronjs.org/) (MIT) e Chromium.

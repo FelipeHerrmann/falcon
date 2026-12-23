@@ -9,6 +9,7 @@ const ram = () => Math.round(tree().reduce((s, p) => { try { return s + Number(/
 const cpu = () => tree().reduce((s, p) => { try { const f = fs.readFileSync(`/proc/${p}/stat`, 'utf8').split(') ')[1].split(' '); return s + Number(f[11]) + Number(f[12]); } catch { return s; } }, 0) / 100;
 const ui = await attach(await until(async () => (await b.targets()).find((t) => t.url.startsWith('file:')))); await sleep(2500);
 const list = async () => (await b.targets()).filter((t) => t.type === 'page' && t.url.startsWith('http'));
+let instant = 0;
 for (const site of sites) {
   const host = new URL(site).hostname;
   try {
@@ -23,8 +24,10 @@ for (const site of sites) {
     for (const type of ['mousePressed', 'mouseReleased']) p.send('Input.dispatchMouseEvent', { type, x: q.x, y: q.y, button: 'left', clickCount: 1 }).catch(() => {});
     await until(() => ui.ev(`state.url!==${JSON.stringify(before)}&&state.url.startsWith('http')`), 9000, 'clique'); const url = await ui.ev('state.url'), swap = Date.now() - t0;
     const pg = await attach(await until(async () => (await list()).find((t) => t.url === url), 5000, 'página')); const f = await until(() => pg.ev(`(()=>{const f=performance.getEntriesByName('first-contentful-paint')[0];return f?performance.timeOrigin+f.startTime:0})()`), 9000, 'aparecer');
+    if (f - t0 <= 20) instant++;
     console.log(host.padEnd(24), `prontas ${n} | aparece ${String(Math.max(0, Math.round(f - t0))).padStart(5)} ms (troca ${swap}) | RAM ${cost.ram} MB | baixou ${cost.mb.toFixed(1)} MB | CPU ${cost.cpu.toFixed(1)} s`);
   } catch (e) { console.log(host.padEnd(24), 'falhou:', e.message); }
 }
+if (process.env.EXIGIR) console.log(instant >= sites.length / 2 ? 'tudo certo' : `FALHOU só ${instant} de ${sites.length} links instantâneos`);
 if (/ERRO DO PROGRAMA/.test(b.log())) console.log('ERRO INTERNO', b.log().slice(-600));
 await b.stop(); clean(b.dir); process.exit(0);

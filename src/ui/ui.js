@@ -34,7 +34,7 @@ nav.on('state', (s) => {
   $('download').className = d?.busy ? 'busy' : '';
   if (d) { $('dname').textContent = d.name; $('dstatus').textContent = d.status; }
 
-  document.body.dataset.color = s.color;
+  Object.assign(document.body.dataset, { color: s.color, font: s.font, clock: s.clock, compact: s.compact });
   $('settings').hidden = s.page !== 'settings';
   if (s.page === 'settings' && (changedTab || $('settings').childElementCount === 0)) drawSettings();
   $('start').hidden = !!s.error || !!s.page;
@@ -61,9 +61,17 @@ function drawAddress(s) {
 // Em tela cheia o relógio do sistema some; a nova aba mostra um.
 function tick() {
   const d = new Date();
-  $('clock').textContent = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  $('today').textContent = d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const two = (n) => String(n).padStart(2, '0');
+  $('hh').textContent = two(d.getHours()); $('mm').textContent = two(d.getMinutes());
+  $('weekday').textContent = d.toLocaleDateString('pt-BR', { weekday: 'long' });
+  $('date').textContent = d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
+  $('hand-h').setAttribute('transform', `rotate(${(d.getHours() % 12) * 30 + d.getMinutes() / 2} 100 100)`);
+  $('hand-m').setAttribute('transform', `rotate(${d.getMinutes() * 6} 100 100)`);
   setTimeout(tick, 60000 - (d % 60000) + 50);
+}
+for (let i = 0; i < 12; i++) {
+  const m = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  m.setAttribute('d', i % 3 ? 'M100 10v5' : 'M100 10v12'); m.setAttribute('transform', `rotate(${i * 30} 100 100)`); $('marks').append(m);
 }
 tick();
 const cross = () => $('findclose').firstElementChild.cloneNode(true);
@@ -283,7 +291,10 @@ async function drawSettings() {
     el('h1', { textContent: 'Configurações' }),
     el('h2', { textContent: 'Aparência' }),
     line('Modo', 'Vale também para os sites que têm versão escura', pickOne('theme', [['dark', 'Escuro'], ['light', 'Claro'], ['system', 'Do sistema']], 'Modo')),
-    line('Cor do tema', 'Muda na hora', pickOne('color', [['areia', 'Areia'], ['oceano', 'Oceano'], ['floresta', 'Floresta'], ['vinho', 'Vinho'], ['violeta', 'Violeta'], ['grafite', 'Grafite'], ['preto', 'Contraste']], 'Cor do tema')),
+    line('Cor do tema', 'Void é o mais escuro: preto puro e texto suave', pickOne('color', [['areia', 'Areia'], ['oceano', 'Oceano'], ['floresta', 'Floresta'], ['vinho', 'Vinho'], ['violeta', 'Violeta'], ['grafite', 'Grafite'], ['preto', 'Contraste'], ['void', 'Void']], 'Cor do tema')),
+    line('Fonte', 'Na interface do navegador; os sites usam as deles', menu('font', [['sistema', 'Do sistema'], ['inter', 'Inter'], ['manrope', 'Manrope'], ['outfit', 'Outfit'], ['grotesk', 'Space Grotesk'], ['mono', 'JetBrains Mono'], ['lora', 'Lora (serifada)']], 'Fonte')),
+    line('Relógio da nova aba', '', menu('clock', [['moderno', 'Moderno'], ['contorno', 'Contorno'], ['fino', 'Fino'], ['analogico', 'Analógico'], ['oculto', 'Ocultar']], 'Relógio da nova aba')),
+    line('Modo compacto', 'Barra e abas mais baixas, com mais espaço para os sites', check('compact', 'Modo compacto')),
     line('Escurecer todos os sites', 'Alguns podem ficar estranhos. Vale ao reabrir o navegador', check('forceDark', 'Escurecer todos os sites')),
     line('Sites mais visitados na nova aba', '', check('showSites', 'Sites mais visitados na nova aba')),
     ...(v.hidden ? [line('Sites removidos da nova aba', `${v.hidden} no total`, button('Trazer de volta', () => { nav.cmd('restoreSites'); setTimeout(drawSettings, 50); }))] : []),

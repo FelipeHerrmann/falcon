@@ -61,8 +61,9 @@ if (!off.includes('pagina') && process.isMainFrame && location.protocol === 'htt
     if (urls.length && urls.join() !== sent) { sent = urls.join(); ipcRenderer.send('provaveis', urls); }
   };
   const soon = (ms) => { clearTimeout(timer); timer = setTimeout(() => requestIdleCallback(look, { timeout: 1500 }), ms); };
-  if (document.readyState === 'complete') soon(500); else addEventListener('load', () => soon(500));
-  addEventListener('scroll', () => soon(600), { passive: true });
+  if (document.readyState === 'complete') soon(1000); else addEventListener('load', () => soon(1000));
+  let told = 0;
+  addEventListener('scroll', () => { soon(900); const now = Date.now(); if (now - told > 300) { told = now; ipcRenderer.send('rolando'); } }, { passive: true });
   ipcRenderer.on('olhar', () => { sent = ''; soon(500); });
 }
 
