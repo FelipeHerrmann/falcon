@@ -13,7 +13,6 @@ nav.on('state', (s) => {
   if (changedTab) { editing = false; closeSuggest(); $('find').hidden = true; }
   if (!editing) address.value = s.url;
   $('back').disabled = !s.canBack;
-  $('forward').disabled = !s.canForward;
   $('reload').disabled = !s.url;
   $('reload').className = s.loading ? 'busy' : '';
   document.body.classList.toggle('loading-page', s.loading);
@@ -24,7 +23,7 @@ nav.on('state', (s) => {
   const shield = $('shield');
   shield.disabled = !s.ready || !s.url;
   shield.className = s.blocking ? '' : 'off';
-  shield.hidden = !s.url;
+  shield.hidden = !s.url || !s.showShield;
   $('blocked').textContent = !s.blocking ? 'Desligado' : s.blocked ? `${s.blocked} bloqueado${s.blocked > 1 ? 's' : ''}` : '';
   shield.setAttribute('aria-label', !s.ready ? 'Sem bloqueador' : s.blocking ? `${s.blocked} bloqueados` : 'Bloqueio desligado');
   shield.title = s.blocking ? `${s.blocked} bloqueados. Clique para desligar neste site` : 'Bloqueio desligado. Clique para ligar neste site';
@@ -34,7 +33,18 @@ nav.on('state', (s) => {
   $('download').className = d?.busy ? 'busy' : '';
   if (d) { $('dname').textContent = d.name; $('dstatus').textContent = d.status; }
 
-  Object.assign(document.body.dataset, { color: s.color, font: s.font, clock: s.clock, compact: s.compact });
+  Object.assign(document.body.dataset, { color: s.color, font: s.font, clock: s.clock, favs: !!s.favs, low: s.barSize < 70 });
+  if (!sliding) document.body.style.setProperty('--size', `${s.barSize}px`);
+  if (changedTab) preview = false;
+  if (!preview && !picking) paint(s.custom, s.accent);
+  $('star').hidden = !s.url || !!s.error;
+  $('star').className = s.starred ? 'on' : '';
+  $('star').title = s.starred ? 'Remover dos favoritos (Ctrl+D)' : 'Adicionar aos favoritos (Ctrl+D)';
+  $('star').setAttribute('aria-label', $('star').title);
+  $('star').setAttribute('aria-pressed', String(s.starred));
+  drawFavBar(s.favs);
+  $('favorites').hidden = s.page !== 'favorites';
+  if (changedTab && s.page === 'favorites') { $('fsearch').value = ''; drawFavorites(); $('fsearch').focus(); }
   $('settings').hidden = s.page !== 'settings';
   if (s.page === 'settings' && (changedTab || $('settings').childElementCount === 0)) drawSettings();
   $('start').hidden = !!s.error || !!s.page;
@@ -45,6 +55,26 @@ nav.on('state', (s) => {
   if (s.error) { $('errurl').textContent = s.url; $('errdesc').textContent = `${s.error.desc} (${s.error.code})`; }
   drawTabs(s);
 });
+
+// ---------- cores ----------
+let preview = false; // editando um tema: mostra as cores antes de salvar
+let sliding = false;
+let picking = 0; // arrastando a cor do destaque: grava só quando parar
+const isDark = (hex) => { const n = parseInt(hex.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) < 128; };
+function paint(custom, accent) {
+  const mix = (n) => `color-mix(in oklab, ${custom.text} ${n}%, ${custom.bg})`;
+  const own = custom ? { '--bg': custom.bg, '--strip': custom.strip, '--text': custom.text, '--accent': custom.accent, '--field': mix(8), '--hover': mix(16), '--line': mix(12), '--dim': mix(64) }
+    : { '--bg': '', '--strip': '', '--text': '', '--accent': accent || '', '--field': '', '--hover': '', '--line': '', '--dim': '' };
+  for (const [name, value] of Object.entries(own)) if (value) document.body.style.setProperty(name, value); else document.body.style.removeProperty(name);
+  document.body.style.colorScheme = custom ? (isDark(custom.bg) ? 'dark' : 'light') : '';
+}
+// Cor em uso, como #rrggbb, qualquer que seja a forma escrita no CSS.
+function current(name) {
+  const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const probe = document.createElement('i'); probe.style.color = `var(${name})`; document.body.append(probe);
+  c.fillStyle = getComputedStyle(probe).color; probe.remove(); c.fillRect(0, 0, 1, 1);
+  return '#' + [...c.getImageData(0, 0, 1, 1).data].slice(0, 3).map((x) => x.toString(16).padStart(2, '0')).join('');
+}
 
 // Fora de foco, a barra mostra só o site; o endereço completo aparece ao clicar.
 function drawAddress(s) {
@@ -115,7 +145,6 @@ function drawTabs(s) {
 
 $('new').onclick = () => nav.cmd('newTab');
 $('back').onclick = () => nav.cmd('back');
-$('forward').onclick = () => nav.cmd('forward');
 $('reload').onclick = () => nav.cmd(state.loading ? 'stop' : 'reload');
 $('retry').onclick = () => nav.cmd('reload');
 $('shield').onclick = () => nav.cmd('toggleBlocking');
@@ -269,7 +298,67 @@ $('hpicked').onclick = () => { nav.cmd('removeHistory', [...chosen]); drawHistor
 $('hsearch').oninput = () => drawHistory();
 $('hclear').onclick = () => nav.ask('clearHistory').then(() => drawHistory());
 
+// ---------- favoritos ----------
+const favName = (f) => f.title || f.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+// Arrastar um favorito sobre outro troca a ordem.
+let dragged = '';
+function draggable(node, url, done) {
+  node.draggable = true;
+  node.ondragstart = (e) => { dragged = url; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', url); };
+  node.ondragover = (e) => { if (dragged && dragged !== url) { e.preventDefault(); node.classList.add('dropping'); } };
+  node.ondragleave = () => node.classList.remove('dropping');
+  node.ondrop = (e) => { e.preventDefault(); node.classList.remove('dropping'); if (dragged) nav.cmd('moveFavorite', { url: dragged, target: url }); dragged = ''; done?.(); };
+  node.ondragend = () => { dragged = ''; };
+}
+let shownFavs = '';
+function drawFavBar(list) {
+  $('favbar').hidden = !list;
+  const key = JSON.stringify(list);
+  if (key === shownFavs) return;
+  shownFavs = key;
+  $('favbar').replaceChildren(...(list || []).map((f) => {
+    const b = el('button', { title: `${favName(f)}\n${f.url}` }, icon(f.icon, favName(f)), el('span', { textContent: favName(f) }));
+    b.onclick = (e) => nav.cmd(e.ctrlKey ? 'openTab' : 'openUrl', f.url);
+    b.onauxclick = (e) => { if (e.button === 1) nav.cmd('openTab', f.url); };
+    b.oncontextmenu = (e) => { e.preventDefault(); nav.cmd('favoriteMenu', f.url); };
+    b.onmouseenter = () => nav.cmd('hint', f.url);
+    draggable(b, f.url);
+    return b;
+  }));
+}
+$('favbar').onwheel = (e) => { $('favbar').scrollLeft += e.deltaY || e.deltaX; };
+$('star').onclick = () => nav.cmd('star');
+async function drawFavorites() {
+  const text = $('fsearch').value, list = await nav.ask('favorites', text);
+  if (text !== $('fsearch').value) return;
+  $('flist').replaceChildren(...list.map((f) => {
+    const open = row({ ...f, title: favName(f) }), line = el('div', { className: 'line' });
+    open.tabIndex = 0; open.onclick = () => nav.cmd('openUrl', f.url);
+    const edit = el('button', { className: 'act', textContent: 'Editar', onclick: () => {
+      const name = el('input', { value: f.title, placeholder: 'Nome' }), to = el('input', { value: f.url, placeholder: 'Endereço', spellcheck: false });
+      name.setAttribute('aria-label', 'Nome'); to.setAttribute('aria-label', 'Endereço');
+      const form = el('form', {}, name, to, el('button', { textContent: 'Salvar' }), el('button', { type: 'button', textContent: 'Cancelar', onclick: drawFavorites }));
+      form.onsubmit = async (e) => { e.preventDefault(); if (await nav.ask('editFavorite', { url: f.url, title: name.value, to: to.value })) drawFavorites(); else { to.setCustomValidity('Endereço inválido ou já nos favoritos'); to.reportValidity(); to.oninput = () => to.setCustomValidity(''); } };
+      line.draggable = false; line.replaceChildren(form); name.focus();
+    } });
+    const del = el('button', { className: 'act', onclick: () => { nav.cmd('removeFavorite', f.url); line.remove(); } }, cross());
+    del.setAttribute('aria-label', 'Remover dos favoritos');
+    line.append(open, edit, del);
+    draggable(line, f.url, () => setTimeout(drawFavorites, 60));
+    return line;
+  }), ...(list.length ? [] : [el('p', { textContent: text ? 'Nada encontrado.' : 'Clique na estrela ao lado do endereço para guardar um site aqui.' })]));
+}
+$('fsearch').oninput = drawFavorites;
+
 // ---------- configurações ----------
+// Seletor de cor com o código ao lado, para copiar e colar.
+function colorField(value, label, change) {
+  const pick = el('input', { type: 'color', value }), hex = el('input', { className: 'hex', value, maxLength: 7, spellcheck: false });
+  pick.setAttribute('aria-label', label); hex.setAttribute('aria-label', `${label}, código`);
+  pick.oninput = () => { hex.value = pick.value; change(pick.value); };
+  hex.oninput = () => { const v = hex.value.startsWith('#') ? hex.value : `#${hex.value}`; if (/^#[0-9a-f]{6}$/i.test(v)) { pick.value = v; change(v.toLowerCase()); } };
+  return el('div', { className: 'controls' }, pick, hex);
+}
 async function drawSettings() {
   const v = await nav.ask('settings');
   const set = (name, value) => { nav.cmd('setting', { name, value }); v[name] = value; };
@@ -278,7 +367,7 @@ async function drawSettings() {
     const box = el('div', { className: name === 'color' ? 'colors' : 'choice' });
     const mark = () => { for (const b of box.children) b.setAttribute('aria-pressed', String(b.dataset.v === v[name])); };
     for (const [id, text] of list) {
-      const b = el('button', { textContent: name === 'color' ? '' : text, title: text, onclick: () => { set(name, id); mark(); } });
+      const b = el('button', { textContent: name === 'color' ? '' : text, title: text, onclick: () => { set(name, id); mark(); if (name === 'color') after(); } });
       b.dataset.v = id; b.setAttribute('aria-label', text); box.append(b);
     }
     box.setAttribute('aria-label', label); mark();
@@ -286,15 +375,49 @@ async function drawSettings() {
   };
   const menu = (name, list, label) => { const m = el('select', { onchange: () => set(name, m.value) }, ...list.map(([id, text]) => el('option', { value: id, textContent: text }))); m.value = v[name]; m.setAttribute('aria-label', label); return m; };
   const check = (name, label) => { const c = el('input', { type: 'checkbox', checked: v[name], onchange: () => set(name, c.checked) }); c.setAttribute('aria-label', label); return c; };
+  const after = () => setTimeout(drawSettings, 80);
+  const size = () => {
+    const out = el('output', { textContent: `${v.barSize} px` }), bar = el('input', { type: 'range', min: v.bar[0], max: v.bar[1], step: 1, value: v.barSize });
+    bar.setAttribute('aria-label', 'Altura da barra');
+    let wait = 0;
+    const show = () => { sliding = true; out.textContent = `${bar.value} px`; document.body.style.setProperty('--size', `${bar.value}px`); document.body.dataset.low = bar.value < 70; clearTimeout(wait); wait = setTimeout(() => { sliding = false; set('barSize', Number(bar.value)); }, 150); };
+    bar.oninput = show;
+    const to = (n) => () => { bar.value = n; show(); };
+    return el('div', { className: 'controls' }, bar, out, el('button', { textContent: 'Compacta', onclick: to(60) }), el('button', { textContent: 'Normal', onclick: to(84) }));
+  };
+  const own = v.themes.find((t) => t.id === v.color);
+  const editor = (t) => {
+    preview = true;
+    const box = el('div', { className: 'editor' }), name = el('input', { className: 'name', value: t.name, maxLength: 30, placeholder: 'Nome do tema' });
+    name.setAttribute('aria-label', 'Nome do tema');
+    const part = (key, title, note) => line(title, note, colorField(t[key], title, (c) => { t[key] = c; paint(t); }));
+    box.append(line('Nome', '', name), part('bg', 'Fundo', 'Barra de endereço e nova aba'), part('strip', 'Faixa das abas', ''), part('text', 'Texto', ''), part('accent', 'Destaque', 'Relógio, foco e estrela'),
+      el('div', { className: 'row' }, button('Salvar tema', () => { preview = false; nav.cmd('saveTheme', { ...t, name: name.value }); after(); }), button('Cancelar', () => { preview = false; paint(state.custom, state.accent); after(); })));
+    paint(t);
+    $('mine').replaceChildren(box); name.focus();
+  };
+  const colorsNow = () => ({ bg: current('--bg'), strip: current('--strip'), text: current('--text'), accent: current('--accent') });
+  const mine = el('div', { id: 'mine' }, ...v.themes.map((t) => {
+    const dot = el('span', { className: 'swatch' }); dot.style.background = `linear-gradient(90deg, ${t.bg} 50%, ${t.accent} 50%)`;
+    const del = el('button', { className: 'act', onclick: () => nav.ask('removeTheme', t.id).then(drawSettings) }, cross()); del.setAttribute('aria-label', `Apagar o tema ${t.name}`);
+    const chip = el('div', { className: 'theme' }, el('button', { onclick: () => { set('color', t.id); after(); } }, dot, t.name), el('button', { className: 'act wide', textContent: 'Editar', onclick: () => editor({ ...t }) }), del);
+    chip.setAttribute('aria-current', String(t.id === v.color));
+    return chip;
+  }), el('div', { className: 'theme' }, el('button', { id: 'newtheme', textContent: '+ Criar tema', onclick: () => editor({ id: `meu-${Date.now().toString(36)}`, name: '', ...colorsNow() }) })));
   const button = (text, fn) => el('button', { textContent: text, onclick: fn });
+  preview = false; paint(own, v.accent);
   $('settings').replaceChildren(
     el('h1', { textContent: 'Configurações' }),
     el('h2', { textContent: 'Aparência' }),
     line('Modo', 'Vale também para os sites que têm versão escura', pickOne('theme', [['dark', 'Escuro'], ['light', 'Claro'], ['system', 'Do sistema']], 'Modo')),
     line('Cor do tema', 'Void é o mais escuro: preto puro e texto suave', pickOne('color', [['areia', 'Areia'], ['oceano', 'Oceano'], ['floresta', 'Floresta'], ['vinho', 'Vinho'], ['violeta', 'Violeta'], ['grafite', 'Grafite'], ['preto', 'Contraste'], ['void', 'Void']], 'Cor do tema')),
+    el('div', { className: 'option mine' }, el('b', { textContent: 'Meus temas' }), mine),
+    ...(own ? [] : [line('Cor do destaque', v.accent ? 'Escolhida por você' : 'A do próprio tema', el('div', { className: 'controls' }, ...(v.accent ? [button('Usar a do tema', () => { set('accent', ''); after(); })] : []), colorField(v.accent || current('--accent'), 'Cor do destaque', (c) => { paint(null, c); clearTimeout(picking); picking = setTimeout(() => { picking = 0; set('accent', c); }, 200); })))]),
     line('Fonte', 'Na interface do navegador; os sites usam as deles', menu('font', [['sistema', 'Do sistema'], ['inter', 'Inter'], ['manrope', 'Manrope'], ['outfit', 'Outfit'], ['grotesk', 'Space Grotesk'], ['mono', 'JetBrains Mono'], ['lora', 'Lora (serifada)']], 'Fonte')),
     line('Relógio da nova aba', '', menu('clock', [['moderno', 'Moderno'], ['contorno', 'Contorno'], ['fino', 'Fino'], ['analogico', 'Analógico'], ['oculto', 'Ocultar']], 'Relógio da nova aba')),
-    line('Modo compacto', 'Barra e abas mais baixas, com mais espaço para os sites', check('compact', 'Modo compacto')),
+    line('Altura da barra', 'Abas, endereço e botões acompanham', size()),
+    line('Barra de favoritos', 'Aparece quando você tem algum favorito', check('favBar', 'Barra de favoritos')),
+    line('Escudo do bloqueador', 'Mostra na barra quantos anúncios foram bloqueados. O bloqueio funciona mesmo sem ele', check('showShield', 'Escudo do bloqueador')),
     line('Escurecer todos os sites', 'Alguns podem ficar estranhos. Vale ao reabrir o navegador', check('forceDark', 'Escurecer todos os sites')),
     line('Sites mais visitados na nova aba', '', check('showSites', 'Sites mais visitados na nova aba')),
     ...(v.hidden ? [line('Sites removidos da nova aba', `${v.hidden} no total`, button('Trazer de volta', () => { nav.cmd('restoreSites'); setTimeout(drawSettings, 50); }))] : []),

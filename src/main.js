@@ -13,9 +13,13 @@ const { popular, popularOrigin, isGoto, isSafeLink, isLiveApp, named, siteLabel,
 const { openHistory } = require('./history');
 const downloads = require('./downloads');
 const installer = require('./instalar');
-const { OPTIONS, prefs, loadPrefs, setPref } = require('./prefs');
+const { openFavorites } = require('./favorites');
+const { OPTIONS, BAR, accepts, cleanTheme, prefs, loadPrefs, setPref } = require('./prefs');
 
-const barHeight = () => (prefs.compact ? 64 : 84); // abas + barra; mesmos valores no ui.css
+let favs = null;
+const FAV_BAR = 30; // mesmo valor no ui.css
+const showsFavs = () => prefs.favBar && !!favs?.all().length;
+const barHeight = () => prefs.barSize + (showsFavs() ? FAV_BAR : 0); // abas + barra + favoritos
 const SUSPEND_AFTER = Number(process.env.NAV_SUSPEND_MS) || 10 * 60 * 1000;
 
 if (process.env.NAV_USER_DATA) app.setPath('userData', process.env.NAV_USER_DATA);
@@ -74,7 +78,9 @@ function push() {
       blocked: cur?.blocked || 0,
       blocking: blocker ? blocker.isOn(cur?.url) : false,
       ready: !!blocker, download: downloads.summary(),
-      page: cur?.page || '', theme: prefs.theme, color: prefs.color, font: prefs.font, clock: prefs.clock, compact: prefs.compact,
+      page: cur?.page || '', theme: prefs.theme, color: prefs.color, font: prefs.font, clock: prefs.clock, barSize: prefs.barSize,
+      accent: prefs.accent, custom: prefs.themes.find((t) => t.id === prefs.color) || null, showShield: prefs.showShield,
+      starred: !!cur?.url && favs.has(cur.url), favs: showsFavs() ? favs.all().slice(0, 60) : null,
     });
   }, 30);
 }
@@ -536,7 +542,7 @@ function makeDefault() {
   });
 }
 
-const PAGES = { history: 'Histórico', settings: 'Configurações' };
+const PAGES = { history: 'Histórico', settings: 'Configurações', favorites: 'Favoritos' };
 function openPage(page) {
   const open = tabs.find((t) => t.page === page);
   if (open) activate(open.id); else createTab({ page });
@@ -677,7 +683,7 @@ function shortcut(event, input) {
   const map = {
     'C+t': () => createTab(), 'C+w': () => closeTab(activeId),
     'CS+t': () => { const t = closedTabs.pop(); if (t) createTab(t); },
-    'C+h': () => openHistoryPage(), 'C+,': () => openPage('settings'), 'CS+delete': () => clearHistoryDialog(),
+    'C+h': () => openHistoryPage(), 'C+,': () => openPage('settings'), 'C+d': () => commands.star(), 'CS+o': () => openPage('favorites'), 'CS+b': () => commands.setting({ name: 'favBar', value: !prefs.favBar }), 'CS+delete': () => clearHistoryDialog(),
     'C+l': () => toUi('focus-address'), 'C+f': () => toUi('open-find'),
     'C+r': () => reload(), '+f5': () => reload(), 'CS+r': () => reload(true),
     'C+tab': () => cycle(1), 'CS+tab': () => cycle(-1),
@@ -692,6 +698,13 @@ function shortcut(event, input) {
 }
 
 // ---------- comandos vindos da interface ----------
+// Tema próprio (ou Void): os sites acompanham o claro ou escuro do fundo.
+function matchMode() {
+  const own = prefs.themes.find((t) => t.id === prefs.color);
+  if (!own) return;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(own.bg.slice(i, i + 2), 16));
+  setPref('theme', 0.299 * r + 0.587 * g + 0.114 * b < 128 ? 'dark' : 'light');
+}
 const commands = {
   ready: () => push(),
   navigate: (text) => navigate(String(text)),
@@ -714,13 +727,41 @@ const commands = {
   removeHistory: (urls) => { for (const url of [urls].flat().slice(0, 1000)) hist.remove(String(url)); },
   setting: ({ name, value } = {}) => {
     if (name === 'dns' && Object.hasOwn(DNS, value)) { prefs.dnsEscolhido = true; setPref('dns', value); applyDns(); }
-    else if (Object.hasOwn(OPTIONS, name) && OPTIONS[name].includes(value)) setPref(name, value);
+    else if (accepts(name, value)) setPref(name, value);
+    else return;
     if (name === 'speed') dropPre();
     if (name === 'color' && value === 'void') setPref('theme', 'dark');
-    if (name === 'compact') layout();
+    if (name === 'color') matchMode();
+    if (name === 'barSize' || name === 'favBar') layout();
     push();
   },
   settingsPage: () => openPage('settings'),
+  saveTheme: (t) => {
+    const theme = cleanTheme(t);
+    if (!theme) return;
+    const others = prefs.themes.filter((x) => x.id !== theme.id);
+    if (others.length >= 40) return;
+    setPref('themes', [...others, theme]); setPref('color', theme.id); matchMode(); push();
+  },
+  star: () => {
+    const tab = active();
+    if (!isWebUrl(tab?.url)) return;
+    if (favs.has(tab.url)) favs.remove(tab.url); else favs.add(tab);
+    layout(); push();
+  },
+  removeFavorite: (url) => { favs.remove(String(url)); layout(); push(); },
+  moveFavorite: ({ url, target } = {}) => { favs.move(url, target); push(); },
+  openTab: (url) => { if (isWebUrl(url)) createTab({ url, background: true, after: active() }); },
+  favoriteMenu: (url) => {
+    if (!favs.has(url)) return;
+    Menu.buildFromTemplate([
+      { label: 'Abrir em nova aba', click: () => createTab({ url, after: active() }) },
+      { label: 'Editar favoritos', click: () => openPage('favorites') },
+      { type: 'separator' },
+      { label: 'Remover dos favoritos', click: () => commands.removeFavorite(url) },
+      { label: 'Esconder esta barra', click: () => commands.setting({ name: 'favBar', value: false }) },
+    ]).popup({ window: win });
+  },
   restoreSites: () => { setPref('hiddenSites', []); push(); },
   // Enquanto as sugestões estão abertas, a interface fica por cima da página.
   overlay: (open) => {
@@ -733,6 +774,9 @@ const commands = {
     { label: 'Nova aba', accelerator: 'Ctrl+T', click: () => createTab() },
     { label: 'Reabrir aba fechada', accelerator: 'Ctrl+Shift+T', enabled: closedTabs.length > 0, click: () => createTab(closedTabs.pop()) },
     { label: 'Histórico', accelerator: 'Ctrl+H', click: openHistoryPage },
+    { label: 'Favoritos', accelerator: 'Ctrl+Shift+O', click: () => openPage('favorites') },
+    { label: 'Mostrar barra de favoritos', accelerator: 'Ctrl+Shift+B', type: 'checkbox', checked: prefs.favBar, click: (i) => commands.setting({ name: 'favBar', value: i.checked }) },
+    { label: 'Bloquear anúncios neste site', type: 'checkbox', enabled: !!blocker && isWebUrl(active()?.url), checked: !!blocker && blocker.isOn(active()?.url), click: () => commands.toggleBlocking() },
     { label: 'Configurações e temas', accelerator: 'Ctrl+,', click: () => openPage('settings') },
     { label: 'Localizar na página', accelerator: 'Ctrl+F', enabled: !!active()?.url, click: () => toUi('open-find') },
     { type: 'separator' },
@@ -822,7 +866,8 @@ const queries = {
     const best = app ? null : hist.complete(t) || popular(t);
     preconnect(app ? app.url : best ? best.origin : toUrl(t));
     if (!t) { dropKind('digitar'); return { best, app, items: [] }; }
-    const seen = hist.match(t).filter((it) => it.url !== app?.url).slice(0, 4);
+    const liked = t.length < 2 ? [] : favs.match(t, 3).filter((it) => it.url !== app?.url).map((it) => ({ ...it, kind: 'favorite' }));
+    const seen = [...liked, ...hist.match(t).filter((it) => it.url !== app?.url && !liked.some((f) => f.url === it.url))].slice(0, 5);
     const known = guesses(t).filter((g) => g.url !== app?.url && !seen.some((it) => it.url === g.url));
     const items = [...(app ? [{ ...app, kind: 'app' }] : []), ...seen, ...known];
     typedAhead([best && best.origin + '/', ...items.map((it) => it.url)], t.length >= 2 || best?.visits >= 5);
@@ -853,7 +898,18 @@ const queries = {
     const { response } = await dialog.showMessageBox(win, { type: 'question', message: `Apagar o histórico de ${host}?`, detail: 'Isso não pode ser desfeito. O login no site continua.', buttons: ['Cancelar', 'Apagar'], defaultId: 0, cancelId: 0 });
     if (response === 1) hist.removeSite(String(host));
   },
-  settings: () => ({ ...Object.fromEntries(Object.keys(OPTIONS).map((k) => [k, prefs[k]])), dns: prefs.dns, dnsList: Object.entries(DNS).map(([id, [label]]) => [id, label]), hidden: prefs.hiddenSites.length, version: app.getVersion() }),
+  settings: () => ({ ...Object.fromEntries(Object.keys(OPTIONS).map((k) => [k, prefs[k]])), themes: prefs.themes, bar: BAR, dns: prefs.dns, dnsList: Object.entries(DNS).map(([id, [label]]) => [id, label]), hidden: prefs.hiddenSites.length, version: app.getVersion() }),
+  favorites: (text) => (String(text || '').trim() ? favs.match(String(text).trim(), 1000) : favs.all()),
+  editFavorite: ({ url, title, to } = {}) => { const ok = favs.edit(url, title || '', String(to || '').trim()); push(); return ok; },
+  removeTheme: async (id) => {
+    const theme = prefs.themes.find((t) => t.id === id);
+    if (!theme) return;
+    const { response } = await dialog.showMessageBox(win, { type: 'question', message: `Apagar o tema ${theme.name}?`, detail: 'Isso não pode ser desfeito.', buttons: ['Cancelar', 'Apagar'], defaultId: 0, cancelId: 0 });
+    if (response !== 1) return;
+    setPref('themes', prefs.themes.filter((t) => t.id !== id));
+    if (prefs.color === id) setPref('color', 'areia');
+    push();
+  },
   clearData: async () => {
     const { response } = await dialog.showMessageBox(win, {
       type: 'warning', message: 'Limpar cookies e dados dos sites?', detail: 'Você vai sair de todas as contas, inclusive Google e WhatsApp. O histórico continua. Isso não pode ser desfeito.',
@@ -1005,6 +1061,7 @@ app.whenReady().then(async () => {
     if (tab && !wc.getURL() && tabs.length > 1) setImmediate(() => closeTab(tab.id));
   });
   hist = openHistory();
+  favs = openFavorites();
   if (+prefs.keep) hist.removeBefore(Date.now() - prefs.keep * 86400000);
   if (prefs.keep === 'sair') hist.clear(); // caso a última saída não tenha sido normal
   web.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'page-preload.js') });
@@ -1012,7 +1069,7 @@ app.whenReady().then(async () => {
   if (turbo.on('dns')) applyDns();
 
   const area = screen.getPrimaryDisplay().workAreaSize;
-  win = new BaseWindow({ width: Math.min(1280, area.width), height: Math.min(820, area.height), minWidth: 480, minHeight: 320, title: 'Falcon', backgroundColor: prefs.color === 'void' ? '#000' : nativeTheme.shouldUseDarkColors ? '#131315' : '#f8f7f5', fullscreen: !process.env.NAV_JANELA });
+  win = new BaseWindow({ width: Math.min(1280, area.width), height: Math.min(820, area.height), minWidth: 480, minHeight: 320, title: 'Falcon', backgroundColor: prefs.themes.find((t) => t.id === prefs.color)?.bg || prefs.color === 'void' ? prefs.themes.find((t) => t.id === prefs.color)?.bg || '#000' : nativeTheme.shouldUseDarkColors ? '#131315' : '#f8f7f5', fullscreen: !process.env.NAV_JANELA });
   ui = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'ui/preload.js'), sandbox: true, contextIsolation: true } });
   win.contentView.addChildView(ui);
   ui.webContents.on('will-navigate', (e) => e.preventDefault());

@@ -6,19 +6,33 @@ const path = require('node:path');
 const file = () => path.join(app.getPath('userData'), 'preferencias.json');
 const prefs = { theme: 'dark', forceDark: false, showSites: true, hiddenSites: [], dns: 'rede', dnsEscolhido: false,
   color: 'areia', speed: 'maximo', suggestions: true, keep: 'sempre',
-  font: 'sistema', clock: 'moderno', compact: false };
+  font: 'sistema', clock: 'moderno', barSize: 84,
+  accent: '', themes: [], showShield: false, favBar: true };
 const DEFAULTS = { ...prefs };
 // Opções da página de configurações e os valores aceitos.
+const HEX = /^#[0-9a-f]{6}$/i;
+const BAR = [44, 120]; // menor e maior altura da barra, em pixels
 const OPTIONS = {
-  theme: ['dark', 'light', 'system'], color: ['areia', 'oceano', 'floresta', 'vinho', 'violeta', 'grafite', 'preto', 'void'],
-  font: ['sistema', 'inter', 'manrope', 'outfit', 'grotesk', 'mono', 'lora'], clock: ['moderno', 'contorno', 'fino', 'analogico', 'oculto'], compact: [true, false],
+  theme: ['dark', 'light', 'system'], color: (v) => ['areia', 'oceano', 'floresta', 'vinho', 'violeta', 'grafite', 'preto', 'void'].includes(v) || prefs.themes.some((t) => t.id === v),
+  font: ['sistema', 'inter', 'manrope', 'outfit', 'grotesk', 'mono', 'lora'], clock: ['moderno', 'contorno', 'fino', 'analogico', 'oculto'], barSize: (v) => Number.isInteger(v) && v >= BAR[0] && v <= BAR[1],
+  accent: (v) => v === '' || HEX.test(v), showShield: [true, false], favBar: [true, false],
   speed: ['maximo', 'equilibrado', 'desligado'], keep: ['sempre', '90', '30', '7', 'sair', 'nunca'],
   forceDark: [true, false], showSites: [true, false], suggestions: [true, false],
 };
 
+const accepts = (name, value) => Object.hasOwn(OPTIONS, name) && (Array.isArray(OPTIONS[name]) ? OPTIONS[name].includes(value) : OPTIONS[name](value));
+// Tema próprio: quatro cores; o resto é calculado a partir delas.
+function cleanTheme(t) {
+  if (!t || !/^meu-\w{1,20}$/.test(t.id) || ![t.bg, t.strip, t.text, t.accent].every((c) => HEX.test(c))) return null;
+  return { id: t.id, name: String(t.name || '').trim().slice(0, 30) || 'Meu tema', bg: t.bg, strip: t.strip, text: t.text, accent: t.accent };
+}
+
 function loadPrefs() {
   try { Object.assign(prefs, JSON.parse(fs.readFileSync(file(), 'utf8'))); } catch { /* primeira execução */ }
-  for (const [name, values] of Object.entries(OPTIONS)) if (!values.includes(prefs[name])) prefs[name] = DEFAULTS[name];
+  if (prefs.compact === true) prefs.barSize = 64; // opção antiga, antes de a altura ser livre
+  delete prefs.compact;
+  prefs.themes = (Array.isArray(prefs.themes) ? prefs.themes : []).map(cleanTheme).filter(Boolean);
+  for (const name of Object.keys(OPTIONS)) if (!accepts(name, prefs[name])) prefs[name] = DEFAULTS[name];
   if (!Array.isArray(prefs.hiddenSites)) prefs.hiddenSites = [];
   if (!prefs.dnsEscolhido) prefs.dns = 'rede'; // antes, o Google era gravado como padrão sem ninguém escolher
   nativeTheme.themeSource = prefs.theme;
@@ -30,4 +44,4 @@ function setPref(name, value) {
   nativeTheme.themeSource = prefs.theme;
   fs.writeFileSync(file(), JSON.stringify(prefs));
 }
-module.exports = { OPTIONS, prefs, loadPrefs, setPref };
+module.exports = { OPTIONS, BAR, accepts, cleanTheme, prefs, loadPrefs, setPref };

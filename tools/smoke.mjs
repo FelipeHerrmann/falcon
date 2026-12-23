@@ -26,7 +26,7 @@ await step('navegar', async () => {
 await step('suspender', async () => {
   await until(async () => (await tabs())[0].s, 12000, 'suspensão'); check('suspender', !(await b.targets()).some((t) => t.url === base + '/1'));
   await ui.ev(`document.querySelectorAll('.tab')[0].click()`); const p = await attach(await page(b, '/1')); await sleep(700);
-  check('acordar com histórico', await ui.ev(`!document.getElementById('forward').disabled`)); check('formulário preservado', (await p.ev(`document.getElementById('i').value`)) === 'texto');
+  check('acordar com histórico', await ui.ev(`state.canForward`)); check('formulário preservado', (await p.ev(`document.getElementById('i').value`)) === 'texto');
 });
 await step('desligar bloqueio', async () => {
   await ui.ev(`document.getElementById('shield').click()`); await sleep(1500);

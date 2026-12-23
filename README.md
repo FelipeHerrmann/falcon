@@ -12,15 +12,17 @@ Funciona em Linux de 64 bits (x86_64). Foi testado no Linux Mint com XFCE.
 
 ## O que tem
 
-- Bloqueador de anúncios e rastreadores. Se um site quebrar, clique no escudo para desligar só nele.
+- Bloqueador de anúncios e rastreadores. Se um site quebrar, desmarque **Menu > Bloquear anúncios neste site**.
 - Abas paradas congelam e depois saem da memória. Voltam ao clicar, ou antes, ao passar o mouse.
 - Páginas prontas antes do clique: os links em maior destaque, os que o mouse procura e os endereços que você está digitando.
 - Autocompletar com o seu histórico, centenas de sites conhecidos e previsões do Google.
-- Oito temas, nos modos claro e escuro, incluindo o Void, de preto puro. Também dá para trocar a fonte e o relógio e usar o modo compacto.
+- Oito temas, nos modos claro e escuro, incluindo o Void, de preto puro. Também dá para trocar a fonte e o relógio e ajustar a altura da barra.
+- Temas próprios: você escolhe as cores do fundo, das abas, do texto e do destaque.
+- Favoritos, com barra, busca, edição e ordem por arraste.
 - Histórico por data ou por site, com prazo para apagar, downloads e busca na página.
 - Vídeo decodificado pela placa de vídeo, quando ela aceita. O YouTube abre em H.264; `NAV_VIDEO=av1` troca para AV1.
 
-Atalhos: `Ctrl+T` nova aba, `Ctrl+H` histórico, `Ctrl+,` configurações, `Ctrl+F` busca, `F11` sai da tela cheia. Para fechar, leve o mouse ao canto superior direito.
+Atalhos: `Ctrl+T` nova aba, `Ctrl+D` guarda nos favoritos, `Ctrl+Shift+B` mostra a barra deles, `Ctrl+H` histórico, `Ctrl+,` configurações, `Ctrl+F` busca, `F11` sai da tela cheia. Para fechar, leve o mouse ao canto superior direito.
 
 ## O que você precisa saber
 

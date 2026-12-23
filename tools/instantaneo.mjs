@@ -5,7 +5,7 @@ const b = await launch(process.execPath, () => [root, 'https://example.com/'], {
 const T = async (n, f) => { try { await f(); } catch (e) { check(n, false, e.message); } };
 const find = (h) => until(async () => (await b.targets()).find((t) => t.type !== 'iframe' && !t.url.startsWith('file:') && t.url.includes(h)), 12000, h);
 const ui = await attach(await until(async () => (await b.targets()).find((t) => t.url.startsWith('file:')))); await until(() => ui.ev(`address.value.includes('example.com')`), 15000, 'início'); await sleep(2500);
-const state = () => ui.ev(`({url:address.value,back:!document.getElementById('back').disabled,fwd:!document.getElementById('forward').disabled,tab:document.querySelector('.tab span').textContent})`);
+const state = () => ui.ev(`({url:address.value,back:!document.getElementById('back').disabled,fwd:state.canForward,tab:document.querySelector('.tab span').textContent})`);
 const type = async (t) => { await ui.ev('address.focus();address.select()'); await ui.send('Input.insertText', { text: t }); };
 const timing = `(()=>{if(!location.hostname.endsWith('amazon.com.br'))return null;const n=performance.getEntriesByType('navigation')[0],f=performance.getEntriesByName('first-contentful-paint')[0];return n.loadEventEnd&&f?{o:performance.timeOrigin,fcp:f.startTime,load:n.loadEventEnd}:null})()`;
 await T('amazon', async () => {
@@ -17,7 +17,7 @@ await T('amazon', async () => {
 });
 await T('voltar', async () => {
   await ui.ev(`document.getElementById('back').click()`); await until(() => ui.ev(`address.value.includes('example.com')`), 3000, 'voltar'); let s = await state(); check('Voltar', s.fwd && !s.back, JSON.stringify(s));
-  await ui.ev(`document.getElementById('forward').click()`); await until(() => ui.ev(`address.value.includes('amazon.com.br')`), 3000, 'avançar'); s = await state(); check('Avançar', s.back && !s.fwd, JSON.stringify(s));
+  await ui.ev(`nav.cmd('forward')`); await until(() => ui.ev(`address.value.includes('amazon.com.br')`), 3000, 'avançar'); s = await state(); check('Avançar', s.back && !s.fwd, JSON.stringify(s));
 });
 await T('google', async () => {
   await ui.ev(`nav.cmd('navigate','https://www.google.com/search?q=wikipedia+brasil')`); const g = await attach(await find('google.com/search')); await sleep(3000);
