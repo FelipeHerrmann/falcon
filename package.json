@@ -1,6 +1,6 @@
 {
   "name": "navegador-leve",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "Navegador para Linux com bloqueador de anúncios e abas que não pesam",
   "main": "src/main.js",
@@ -26,7 +26,8 @@
     "mira": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/mira.mjs",
     "funcoes": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/funcoes.mjs",
     "appimage": "electron-builder --linux AppImage --x64 --publish never",
-    "novidades": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/novidades.mjs"
+    "novidades": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/novidades.mjs",
+    "abertura": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/abertura.mjs"
   },
   "devDependencies": {
     "electron": "^45.8.2",

@@ -773,6 +773,7 @@ const commands = {
   menu: () => Menu.buildFromTemplate([
     { label: 'Nova aba', accelerator: 'Ctrl+T', click: () => createTab() },
     { label: 'Reabrir aba fechada', accelerator: 'Ctrl+Shift+T', enabled: closedTabs.length > 0, click: () => createTab(closedTabs.pop()) },
+    { label: 'Reabrir abas da última vez', visible: lastTabs.length > 0, click: () => { const list = lastTabs; lastTabs = []; for (const t of list) createTab({ ...t, background: true, load: false, restored: true }); } },
     { label: 'Histórico', accelerator: 'Ctrl+H', click: openHistoryPage },
     { label: 'Favoritos', accelerator: 'Ctrl+Shift+O', click: () => openPage('favorites') },
     { label: 'Mostrar barra de favoritos', accelerator: 'Ctrl+Shift+B', type: 'checkbox', checked: prefs.favBar, click: (i) => commands.setting({ name: 'favBar', value: i.checked }) },
@@ -898,7 +899,18 @@ const queries = {
     const { response } = await dialog.showMessageBox(win, { type: 'question', message: `Apagar o histórico de ${host}?`, detail: 'Isso não pode ser desfeito. O login no site continua.', buttons: ['Cancelar', 'Apagar'], defaultId: 0, cancelId: 0 });
     if (response === 1) hist.removeSite(String(host));
   },
-  settings: () => ({ ...Object.fromEntries(Object.keys(OPTIONS).map((k) => [k, prefs[k]])), themes: prefs.themes, bar: BAR, dns: prefs.dns, dnsList: Object.entries(DNS).map(([id, [label]]) => [id, label]), hidden: prefs.hiddenSites.length, version: app.getVersion() }),
+  settings: () => ({ ...Object.fromEntries(Object.keys(OPTIONS).map((k) => [k, prefs[k]])), themes: prefs.themes, startPage: prefs.startPage, startSet: prefs.startSet, bar: BAR, dns: prefs.dns, dnsList: Object.entries(DNS).map(([id, [label]]) => [id, label]), hidden: prefs.hiddenSites.length, version: app.getVersion() }),
+  // Endereços de abertura, um por linha. Devolve o que ficou gravado e o que não é endereço.
+  saveStart: ({ kind, text } = {}) => {
+    const good = [], bad = [];
+    for (const raw of String(text || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 50)) {
+      const url = named(raw)?.url || toUrl(raw);
+      if (url && !url.startsWith(SEARCH)) good.push(url); else bad.push(raw);
+    }
+    if (kind === 'pagina') setPref('startPage', good[0] || ''); else if (kind === 'conjunto') setPref('startSet', good);
+    return { good, bad };
+  },
+  openNow: () => tabs.map((t) => t.url).filter(isWebUrl),
   favorites: (text) => (String(text || '').trim() ? favs.match(String(text).trim(), 1000) : favs.all()),
   editFavorite: ({ url, title, to } = {}) => { const ok = favs.edit(url, title || '', String(to || '').trim()); push(); return ok; },
   removeTheme: async (id) => {
@@ -1010,14 +1022,23 @@ app.on('web-contents-created', (_e, wc) => {
 });
 
 // ---------- início ----------
+let lastTabs = []; // abas da última vez, quando o Falcon abre de outro jeito
 function restoreTabs() {
   let saved = null;
   try { saved = JSON.parse(fs.readFileSync(sessionFile(), 'utf8')); } catch { /* primeira execução */ }
   const list = (saved?.tabs || []).filter((t) => isWebUrl(t.url));
-  for (const t of list) createTab({ ...t, background: true, load: false, restored: true }); // só a ativa carrega
   const fromArgs = process.argv.slice(1).filter(isWebUrl);
+  let first = 0;
+  if (prefs.start === 'continuar') {
+    for (const t of list) createTab({ ...t, background: true, load: false, restored: true }); // só a ativa carrega
+    first = saved?.active;
+  } else {
+    lastTabs = list; // continuam ao alcance pelo menu
+    // Aberto por um link de outro programa: mostra só o link.
+    if (!fromArgs.length) for (const url of prefs.start === 'pagina' ? [prefs.startPage] : prefs.start === 'conjunto' ? prefs.startSet : []) if (isWebUrl(url)) createTab({ url, background: true, load: false });
+  }
   if (fromArgs.length) fromArgs.forEach((url) => createTab({ url }));
-  else if (list.length) activate((tabs[saved.active] || tabs[0]).id);
+  else if (tabs.length) activate((tabs[first] || tabs[0]).id);
   else createTab();
 }
 

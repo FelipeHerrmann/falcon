@@ -18,6 +18,7 @@ Funciona em Linux de 64 bits (x86_64). Foi testado no Linux Mint com XFCE.
 - Autocompletar com o seu histórico, centenas de sites conhecidos e previsões do Google.
 - Oito temas, nos modos claro e escuro, incluindo o Void, de preto puro. Também dá para trocar a fonte e o relógio e ajustar a altura da barra.
 - Temas próprios: você escolhe as cores do fundo, das abas, do texto e do destaque.
+- Você escolhe o que abre ao iniciar: de onde parou, uma nova guia, uma página ou um conjunto de abas.
 - Favoritos, com barra, busca, edição e ordem por arraste.
 - Histórico por data ou por site, com prazo para apagar, downloads e busca na página.
 - Vídeo decodificado pela placa de vídeo, quando ela aceita. O YouTube abre em H.264; `NAV_VIDEO=av1` troca para AV1.

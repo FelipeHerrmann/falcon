@@ -7,7 +7,8 @@ const file = () => path.join(app.getPath('userData'), 'preferencias.json');
 const prefs = { theme: 'dark', forceDark: false, showSites: true, hiddenSites: [], dns: 'rede', dnsEscolhido: false,
   color: 'areia', speed: 'maximo', suggestions: true, keep: 'sempre',
   font: 'sistema', clock: 'moderno', barSize: 84,
-  accent: '', themes: [], showShield: false, favBar: true };
+  accent: '', themes: [], showShield: false, favBar: true,
+  start: 'continuar', startPage: '', startSet: [] };
 const DEFAULTS = { ...prefs };
 // Opções da página de configurações e os valores aceitos.
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -16,7 +17,7 @@ const OPTIONS = {
   theme: ['dark', 'light', 'system'], color: (v) => ['areia', 'oceano', 'floresta', 'vinho', 'violeta', 'grafite', 'preto', 'void'].includes(v) || prefs.themes.some((t) => t.id === v),
   font: ['sistema', 'inter', 'manrope', 'outfit', 'grotesk', 'mono', 'lora'], clock: ['moderno', 'contorno', 'fino', 'analogico', 'oculto'], barSize: (v) => Number.isInteger(v) && v >= BAR[0] && v <= BAR[1],
   accent: (v) => v === '' || HEX.test(v), showShield: [true, false], favBar: [true, false],
-  speed: ['maximo', 'equilibrado', 'desligado'], keep: ['sempre', '90', '30', '7', 'sair', 'nunca'],
+  start: ['continuar', 'nova', 'pagina', 'conjunto'], speed: ['maximo', 'equilibrado', 'desligado'], keep: ['sempre', '90', '30', '7', 'sair', 'nunca'],
   forceDark: [true, false], showSites: [true, false], suggestions: [true, false],
 };
 
@@ -33,6 +34,8 @@ function loadPrefs() {
   delete prefs.compact;
   prefs.themes = (Array.isArray(prefs.themes) ? prefs.themes : []).map(cleanTheme).filter(Boolean);
   for (const name of Object.keys(OPTIONS)) if (!accepts(name, prefs[name])) prefs[name] = DEFAULTS[name];
+  if (typeof prefs.startPage !== 'string') prefs.startPage = '';
+  if (!Array.isArray(prefs.startSet)) prefs.startSet = [];
   if (!Array.isArray(prefs.hiddenSites)) prefs.hiddenSites = [];
   if (!prefs.dnsEscolhido) prefs.dns = 'rede'; // antes, o Google era gravado como padrão sem ninguém escolher
   nativeTheme.themeSource = prefs.theme;

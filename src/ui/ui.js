@@ -373,7 +373,7 @@ async function drawSettings() {
     box.setAttribute('aria-label', label); mark();
     return box;
   };
-  const menu = (name, list, label) => { const m = el('select', { onchange: () => set(name, m.value) }, ...list.map(([id, text]) => el('option', { value: id, textContent: text }))); m.value = v[name]; m.setAttribute('aria-label', label); return m; };
+  const menu = (name, list, label) => { const m = el('select', { onchange: () => { set(name, m.value); if (name === 'start') drawStart(); } }, ...list.map(([id, text]) => el('option', { value: id, textContent: text }))); m.value = v[name]; m.setAttribute('aria-label', label); return m; };
   const check = (name, label) => { const c = el('input', { type: 'checkbox', checked: v[name], onchange: () => set(name, c.checked) }); c.setAttribute('aria-label', label); return c; };
   const after = () => setTimeout(drawSettings, 80);
   const size = () => {
@@ -405,9 +405,35 @@ async function drawSettings() {
     return chip;
   }), el('div', { className: 'theme' }, el('button', { id: 'newtheme', textContent: '+ Criar tema', onclick: () => editor({ id: `meu-${Date.now().toString(36)}`, name: '', ...colorsNow() }) })));
   const button = (text, fn) => el('button', { textContent: text, onclick: fn });
+  // Endereços da página ou do conjunto: gravam sozinhos ao digitar.
+  const startBox = el('div', { id: 'startbox' });
+  const drawStart = () => {
+    const kind = v.start, set = kind === 'conjunto';
+    startBox.hidden = kind !== 'pagina' && !set;
+    if (startBox.hidden) return;
+    const box = el(set ? 'textarea' : 'input', { value: set ? v.startSet.join('\n') : v.startPage, placeholder: set ? 'Um endereço por linha' : 'Exemplo: g1.globo.com', spellcheck: false });
+    box.setAttribute('aria-label', set ? 'Abas do conjunto' : 'Página inicial');
+    if (set) box.rows = Math.min(10, Math.max(4, v.startSet.length + 1));
+    const note = el('small', { textContent: set ? 'A primeira abre na hora; as outras carregam quando você clica nelas' : '' });
+    let wait = 0;
+    const save = async () => {
+      clearTimeout(wait);
+      const r = await nav.ask('saveStart', { kind, text: box.value });
+      if (set) v.startSet = r.good; else v.startPage = r.good[0] || '';
+      note.textContent = r.bad.length ? `Não parece um endereço: ${r.bad.join(', ')}` : r.good.length ? 'Salvo' : 'Sem endereço, abre uma nova guia';
+    };
+    box.oninput = () => { clearTimeout(wait); wait = setTimeout(save, 400); };
+    box.onblur = save;
+    const now = button(set ? 'Usar as abas abertas agora' : 'Usar a última aba com site', async () => { const urls = await nav.ask('openNow'); if (!urls.length) { note.textContent = 'Nenhum site aberto agora'; return; } box.value = set ? urls.join('\n') : urls.at(-1); save(); });
+    startBox.replaceChildren(box, el('div', { className: 'controls' }, now, note));
+  };
+  drawStart();
   preview = false; paint(own, v.accent);
   $('settings').replaceChildren(
     el('h1', { textContent: 'Configurações' }),
+    el('h2', { textContent: 'Ao abrir o Falcon' }),
+    line('Começar com', 'Vale na próxima vez que você abrir', menu('start', [['continuar', 'De onde parei'], ['nova', 'Uma nova guia'], ['pagina', 'Uma página específica'], ['conjunto', 'Um conjunto de abas']], 'Começar com')),
+    startBox,
     el('h2', { textContent: 'Aparência' }),
     line('Modo', 'Vale também para os sites que têm versão escura', pickOne('theme', [['dark', 'Escuro'], ['light', 'Claro'], ['system', 'Do sistema']], 'Modo')),
     line('Cor do tema', 'Void é o mais escuro: preto puro e texto suave', pickOne('color', [['areia', 'Areia'], ['oceano', 'Oceano'], ['floresta', 'Floresta'], ['vinho', 'Vinho'], ['violeta', 'Violeta'], ['grafite', 'Grafite'], ['preto', 'Contraste'], ['void', 'Void']], 'Cor do tema')),
