@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src https: data:">
+<title>Falcon</title>
+<link rel="stylesheet" href="ui.css">
+<header>
+  <div id="tabrow">
+    <div id="tabs" role="tablist"></div>
+    <button id="new" title="Nova aba (Ctrl+T)" aria-label="Nova aba"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button>
+    <div id="window">
+      <button id="min" title="Minimizar" aria-label="Minimizar"><svg viewBox="0 0 24 24"><path d="M7 12h10"/></svg></button>
+      <button id="quit" title="Fechar o navegador" aria-label="Fechar o navegador"><svg viewBox="0 0 24 24"><path d="m7.5 7.5 9 9m0-9-9 9"/></svg></button>
+    </div>
+  </div>
+  <div id="bar">
+    <button id="back" title="Voltar (Alt+←)" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5.5M11 6l-6 6 6 6"/></svg></button>
+    <button id="forward" title="Avançar (Alt+→)" aria-label="Avançar"><svg viewBox="0 0 24 24"><path d="M5 12h13.5M13 6l6 6-6 6"/></svg></button>
+    <button id="reload" title="Recarregar (Ctrl+R)" aria-label="Recarregar"><svg class="again" viewBox="0 0 24 24"><path d="M18.5 12a6.5 6.5 0 1 1-2-4.7M18.5 5v3.5H15"/></svg><svg class="stop" viewBox="0 0 24 24"><path d="m7.5 7.5 9 9m0-9-9 9"/></svg></button>
+    <form id="go"><input id="address" autocomplete="off" spellcheck="false" placeholder="Pesquise no Google ou digite um site" aria-label="Endereço ou pesquisa"><div id="pretty" aria-hidden="true"></div></form>
+    <form id="find" hidden><input id="findtext" placeholder="Localizar na página" aria-label="Localizar na página"><span id="count"></span><button type="button" id="findclose" aria-label="Fechar busca"><svg viewBox="0 0 24 24"><path d="m8 8 8 8m0-8-8 8"/></svg></button></form>
+    <button id="download" title="Downloads" hidden><svg viewBox="0 0 24 24"><path d="M12 5v10m-4.5-4 4.5 4.5 4.5-4.5M6 19h12"/></svg><span id="dname"></span><span id="dstatus"></span></button>
+    <button id="shield"><svg viewBox="0 0 24 24"><path d="M12 4.5 6 6.8v4.7c0 3.7 2.5 6.6 6 8 3.5-1.4 6-4.3 6-8V6.8z"/></svg><span id="blocked"></span></button>
+    <button id="menu" title="Menu"><svg viewBox="0 0 24 24"><path d="M5.5 8h13M5.5 12h13M5.5 16h13"/></svg><span>Menu</span></button>
+  </div>
+  <div id="progress"></div>
+</header>
+<div id="suggest" role="listbox" hidden></div>
+<form id="login" hidden><p id="lhost"></p><input id="luser" placeholder="Usuário" aria-label="Usuário" autocomplete="off" spellcheck="false"><input id="lpass" type="password" placeholder="Senha" aria-label="Senha" autocomplete="off"><button>Entrar</button><button type="button" id="lcancel">Cancelar</button></form>
+<main>
+  <section id="start"><time id="clock"></time><p id="today"></p><div id="top"></div></section>
+  <section id="history" hidden><div class="row"><h1>Histórico</h1><input id="hsearch" placeholder="Buscar no histórico" aria-label="Buscar no histórico"><button id="hclear">Apagar tudo</button></div><div id="hlist"></div></section>
+  <section id="error" hidden><h1>Não foi possível abrir a página</h1><p id="errurl"></p><p id="errdesc"></p><button id="retry">Tentar de novo</button></section>
+</main>
+<template id="lens"><svg viewBox="0 0 24 24"><path d="M10.8 17a6.2 6.2 0 1 0 0-12.4 6.2 6.2 0 0 0 0 12.4M15.4 15.4 19.5 19.5"/></svg></template>
+<script src="ui.js"></script>
+</html>

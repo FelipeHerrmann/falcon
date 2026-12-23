@@ -1,0 +1,5 @@
+node_modules/
+dist/
+# medições deste computador
+RELATORIO.md
+bench/resultados/

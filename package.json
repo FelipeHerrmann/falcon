@@ -1,0 +1,76 @@
+{
+  "name": "navegador-leve",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Navegador para Linux com bloqueador de anúncios e abas que não pesam",
+  "main": "src/main.js",
+  "scripts": {
+    "setup": "npx -y node@22 node_modules/electron/install.js",
+    "start": "node_modules/electron/dist/electron .",
+    "test": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/smoke.mjs",
+    "bench": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/bench.mjs",
+    "youtube": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/yt.mjs",
+    "ab": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/ab.mjs",
+    "instalar": "tools/instalar.sh",
+    "motor": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/motor.mjs",
+    "comparar": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/comparar.mjs",
+    "preabrir": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/preabrir.mjs",
+    "isolar": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/isolar.mjs",
+    "instantaneo": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/instantaneo.mjs",
+    "bateria": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron bench/bateria.mjs",
+    "flags": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron bench/flags.mjs",
+    "cliques": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/cliques.mjs",
+    "youtube-uso": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/youtube-uso.mjs",
+    "congelar": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/congelar.mjs",
+    "whatsapp": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/whatsapp.mjs",
+    "mira": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/mira.mjs",
+    "funcoes": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/funcoes.mjs",
+    "appimage": "electron-builder --linux AppImage --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "dependencies": {
+    "@ghostery/adblocker-electron": "^2.20.3"
+  },
+  "author": "Felipe Herrmann",
+  "homepage": "https://github.com/FelipeHerrmann/falcon",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FelipeHerrmann/falcon.git"
+  },
+  "build": {
+    "appId": "io.github.felipeherrmann.falcon",
+    "productName": "Falcon",
+    "electronVersion": "45.8.2",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "electronLanguages": [
+      "pt-BR",
+      "en-US"
+    ],
+    "toolsets": {
+      "appimage": "1.0.3"
+    },
+    "npmRebuild": false,
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "build/icon.png",
+      "category": "Network",
+      "executableName": "navegador-leve",
+      "artifactName": "Falcon-${version}-x86_64.AppImage",
+      "desktop": {
+        "entry": {
+          "Name": "Falcon",
+          "StartupWMClass": "navegador-leve",
+          "MimeType": "x-scheme-handler/http;x-scheme-handler/https;text/html;"
+        }
+      }
+    }
+  }
+}

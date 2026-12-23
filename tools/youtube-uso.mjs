@@ -1,0 +1,19 @@
+// YouTube no uso real: link direto, clique na busca, próximo vídeo, tela cheia e Voltar.
+import path from 'node:path'; import { launch, attach, until, sleep, clean } from './cdp.mjs';
+const root = path.resolve(import.meta.dirname, '..'); let bad = 0; const check = (n, ok, x = '') => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FALHOU', n, x); };
+const b = await launch(process.execPath, () => [root, 'https://www.youtube.com/watch?v=aqz-KE-bpKQ'], { port: 23000 });
+const T = async (n, f) => { try { await f(); } catch (e) { check(n, false, e.message); } };
+const ui = await attach(await until(async () => (await b.targets()).find((t) => t.url.startsWith('file:')))); const p = await attach(await until(async () => (await b.targets()).find((t) => !/iframe|worker/.test(t.type) && t.url.includes('youtube.com')), 15000));
+const video = `(()=>{const v=document.querySelector('#movie_player video'),m=document.getElementById('movie_player');return v?{t:v.currentTime,parado:v.paused,mudo:v.muted,w:v.videoWidth,anuncio:!!m?.classList.contains('ad-showing')}:null})()`;
+const playing = async (n) => { const a = await until(async () => { const v = await p.ev(video); return v?.t > 0.5 && v; }, 15000, 'vídeo começar'); await sleep(2500); const c = await p.ev(video); check(n, c && !c.parado && c.t - a.t > 1.5 && c.w > 0 && !c.anuncio, JSON.stringify(c)); };
+// Clica num link de vídeo diferente do atual; repete se a lista se mexer na hora do clique.
+const click = async (sel) => { for (let i = 0; i < 4; i++) { const before = await p.ev('location.href'); const q = await p.ev(`(()=>{const now=new URLSearchParams(location.search).get('v');for(const a of document.querySelectorAll('${sel}')){const r=a.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;if(/list=/.test(a.href)||now&&a.href.includes(now)||r.width<100||y<70||y>innerHeight-30)continue;if(a.contains(document.elementFromPoint(x,y)))return{x,y}}return null})()`);
+  if (q) { for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) { await p.send('Input.dispatchMouseEvent', { type, x: q.x, y: q.y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 }); await sleep(type === 'mouseMoved' ? 300 : 40); } }
+  await sleep(1500); if (await p.ev('location.href') !== before) return; } throw new Error('clique não abriu'); };
+// Num perfil novo com tema escuro, o YouTube recarrega a página uma vez (themeRefresh).
+await T('direto', async () => { await until(() => p.ev(`location.href.includes('themeRefresh')`), 5000).catch(() => {}); await playing('link direto'); });
+await T('próximo', async () => { await until(() => p.ev(`document.querySelectorAll('#related a[href*="/watch"]').length>3`), 12000, 'sugeridos'); await sleep(1000); await click('#related a[href*="/watch"]'); await playing('próximo vídeo'); });
+await T('busca', async () => { await ui.ev(`nav.cmd('navigate','https://www.youtube.com/results?search_query=blender+open+movie')`); await until(() => p.ev(`location.pathname==='/results'&&document.querySelectorAll('a[href*="/watch"]').length>5`), 15000, 'busca'); await sleep(2500); await click('a[href*="/watch"]'); await playing('clique na busca'); });
+await T('tela cheia', async () => { await p.send('Runtime.evaluate', { expression: `document.querySelector('.ytp-fullscreen-button').click()`, userGesture: true }); await sleep(1500); const f = await p.ev(`!!document.fullscreenElement&&innerHeight===screen.height`); await p.ev('document.exitFullscreen()'); await sleep(1200); check('tela cheia e saída', f && await p.ev('!document.fullscreenElement&&innerHeight<screen.height')); await playing('segue tocando'); });
+await T('voltar', async () => { await ui.ev(`document.getElementById('back').click()`); await until(() => p.ev(`location.pathname==='/results'`), 6000, 'voltar'); check('Voltar para a busca', true); });
+await b.stop(); clean(b.dir); console.log(bad ? bad + ' falha(s)' : 'tudo certo'); process.exit(bad ? 1 : 0);

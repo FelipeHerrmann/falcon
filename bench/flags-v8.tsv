@@ -1,0 +1,991 @@
+flag	tipo	padrao	descricao
+experimental	bool	--no-experimental	Indicates that V8 is running with experimental features enabled. This flag is typically not set explicitly but instead enabled as an implication of other flags which enable experimental features.
+array-destructure-bytecode	bool	--no-array-destructure-bytecode	enable experimental ArrayDestructure bytecode (experimental
+test-only-unsafe	bool	--no-test-only-unsafe	Indicates that V8 is running in an unsupported and unsafe configuration, e.g. used for internal testing. This flag is typically not set explicitly but instead enabled as an implication of other flags
+developer-only-features	bool	--no-developer-only-features	Indicates that V8 is running with developer-only features enabled.
+disallow-developer-only-features	bool	--no-disallow-developer-only-features	Disallow developer-only-features.
+flag-processing-mode	string	--flag-processing-mode=""	Control behavior for flag errors. Possible values: abort-on-error, exit-on-error, ignore-contradictions.
+use-strict	bool	--no-use-strict	enforce strict mode
+trace-temporal	bool	--no-trace-temporal	trace temporal code (developer-only
+js-postmessage-share-immutable-arraybuffer	bool	--js-postmessage-share-immutable-arraybuffer	share immutable array buffers in postMessage instead of copying
+builtin-subclassing	bool	--builtin-subclassing	subclassing support in built-in methods
+enable-sharedarraybuffer-per-context	bool	--no-enable-sharedarraybuffer-per-context	enable the SharedArrayBuffer constructor per context
+js-nonextensible-applies-to-private	bool	--no-js-nonextensible-applies-to-private	non-extensibility includes private fields
+for-of-optimization	bool	--no-for-of-optimization	Experimental flag for improving ForOf loops on ArrayIterator (experimental
+enable-queue-microtask	bool	--no-enable-queue-microtask	ship a native queueMicrotask implementation on the global object (experimental
+icu-timezone-data	bool	--icu-timezone-data	get information about timezones from ICU
+icu-datetime-compat-lang	string	--icu-datetime-compat-lang="*"	limits ICU date time compat changes to the given language
+intl-date-time-pattern-generator-cache-eviction	bool	--no-intl-date-time-pattern-generator-cache-eviction	enable 9-entry cache eviction in DateTimePatternGeneratorCache
+stress-snapshot	bool	--no-stress-snapshot	disables sharing of the read-only heap for testing
+lite-mode	bool	--no-lite-mode	enables trade-off of performance for memory savings
+enable-allocation-folding	bool	--enable-allocation-folding	Use allocation folding globally
+disable-write-barriers	bool	--no-disable-write-barriers	disable write barriers when GC is non-incremental and heap contains single generation.
+enable-unconditional-write-barriers	bool	--no-enable-unconditional-write-barriers	always use full write barriers
+single-generation	bool	--no-single-generation	allocate all objects from young generation to old generation
+conservative-stack-scanning	bool	--no-conservative-stack-scanning	use conservative stack scanning (experimental
+direct-handle	bool	--no-direct-handle	use direct handles with conservative stack scanning
+scavenger-conservative-object-pinning	bool	--no-scavenger-conservative-object-pinning	Objects reachable from the native stack during scavenge will be pinned and won't move.
+stress-scavenger-conservative-object-pinning	bool	--no-stress-scavenger-conservative-object-pinning	Treat some precise references as conservative references to stress test object pinning in Scavenger
+stress-scavenger-conservative-object-pinning-random	bool	--no-stress-scavenger-conservative-object-pinning-random	Enables random stressing of object pinning in Scavenger, such that each GC would randomly pick a subset of the precise references to treat conservatively
+scavenger-precise-object-pinning	bool	--no-scavenger-precise-object-pinning	Objects reachable from handles during scavenge will be pinned and won't move.
+scavenger-updates-allocation-limit	bool	--scavenger-updates-allocation-limit	Scavenger updates allocation limits if allocation rate is low
+precise-object-pinning	bool	--no-precise-object-pinning	Objects reachable from handles during GC will be pinned and won't move.
+scavenger-promote-quarantined-pages	bool	--scavenger-promote-quarantined-pages	Quarantined pages in the intermediate generation will be promoted to old space
+scavenger-chaos-mode	bool	--no-scavenger-chaos-mode	Scavenger will ignore age when making promotion decisions and instead choose objects to be promoted at random. This only applies to non-large objects.
+scavenger-chaos-mode-threshold	uint	--scavenger-chaos-mode-threshold=50	Percentage of non-large young objects that will be promoted during Scavenger in chaos mode
+local-off-stack-check	bool	--no-local-off-stack-check	check for off-stack allocation of v8::Local
+force-emit-interrupt-budget-checks	bool	--no-force-emit-interrupt-budget-checks	force emit tier-up logic from all non-turbofan code, even if it is the top enabled tier
+maglev	bool	--maglev	enable the maglev optimizing compiler
+maglev-future	bool	--no-maglev-future	enable maglev features that we want to ship in the not-too-far future (experimental
+optimize-on-next-call-optimizes-to-maglev	bool	--no-optimize-on-next-call-optimizes-to-maglev	make OptimizeFunctionOnNextCall optimize to maglev instead of turbofan
+stress-maglev	bool	--no-stress-maglev	trigger maglev compilation earlier
+maglev-max-small-graph-size	int	--maglev-max-small-graph-size=10	max inlined maglev graph size that counts as a small function
+maglev-as-top-tier	bool	--no-maglev-as-top-tier	disable Turbofan/Turbolev, make Maglev optimize more aggressively
+maglev-inlining	bool	--maglev-inlining	enable inlining in the maglev optimizing compiler
+maglev-disable-builtin-reducers	bool	--no-maglev-disable-builtin-reducers	disable eager builtin reducers in the maglev graph builder (for testing
+maglev-loop-peeling	bool	--maglev-loop-peeling	enable loop peeling in the maglev optimizing compiler
+maglev-optimistic-peeled-loops	bool	--maglev-optimistic-peeled-loops	enable aggressive optimizations for loops (loop SPeeling) in the maglev optimizing compiler
+maglev-loop-peeling-max-size	int	--maglev-loop-peeling-max-size=400	max loop size for loop peeling in the maglev optimizing compiler
+maglev-loop-peeling-max-size-cumulative	int	--maglev-loop-peeling-max-size-cumulative=900	max cumulative size for loop peeling in the maglev optimizing compiler
+maglev-deopt-data-on-background	bool	--maglev-deopt-data-on-background	Generate deopt data on background thread
+maglev-build-code-on-background	bool	--maglev-build-code-on-background	Generate code on background thread
+maglev-destroy-on-background	bool	--maglev-destroy-on-background	Destroy compilation jobs on background thread
+maglev-inline-api-calls	bool	--no-maglev-inline-api-calls	Inline CallApiCallback builtin into generated code
+maglev-cons-string-elision	bool	--maglev-cons-string-elision	Native support for cons strings and their elision in maglev.
+maglev-pretenure-store-values	bool	--maglev-pretenure-store-values	Recursively pretenure values which are stored into pretenured allocation sites.
+maglev-poly-calls	bool	--maglev-poly-calls	Support (inlining) polymorphic calls
+maglev-truncation	bool	--maglev-truncation	Enable Maglev truncation pass
+trace-maglev-truncation	bool	--no-trace-maglev-truncation	trace maglev truncation pass (developer-only
+maglev-licm	bool	--no-maglev-licm	loop invariant code motion (experimental
+turbolev-truncated-int32-phis	bool	--turbolev-truncated-int32-phis	Enable truncated to int32 representation in the phi selector
+maglev-range-analysis	bool	--maglev-range-analysis	Enable Maglev range value analysis pass
+trace-maglev-range-analysis	bool	--no-trace-maglev-range-analysis	Trace Maglev range value analysis pass (developer-only
+trace-maglev-kna	bool	--no-trace-maglev-kna	Trace Maglev known node aspects (developer-only
+maglev-use-unreliable-maps	bool	--maglev-use-unreliable-maps	Use unreliable unstable maps in Maglev
+maglev-range-verification	bool	--no-maglev-range-verification	Run integer range verifiction pass in Turbolev frontend pipeline
+maglev-verify-dominance	bool	--no-maglev-verify-dominance	verify dominance of eager deopt frame inputs
+concurrent-maglev-max-threads	uint	--concurrent-maglev-max-threads=2	max number of threads that concurrent Maglev can use (0 for unbounded
+concurrent-maglev-high-priority-threads	bool	--no-concurrent-maglev-high-priority-threads	use high priority compiler threads for concurrent Maglev
+max-maglev-inline-depth	int	--max-maglev-inline-depth=1	max depth of functions that Maglev will inline excl. small functions
+max-maglev-hard-inline-depth	int	--max-maglev-hard-inline-depth=10	max depth of functions that Maglev will inline incl. small functions
+max-maglev-inlined-bytecode-size	int	--max-maglev-inlined-bytecode-size=100	maximum size of bytecode for a single inlining
+max-maglev-inlined-bytecode-size-cumulative	int	--max-maglev-inlined-bytecode-size-cumulative=920	maximum cumulative size of bytecode considered for inlining excl. small functions
+max-maglev-inlined-bytecode-size-small-total	int	--max-maglev-inlined-bytecode-size-small-total=3000	maximum size of small functions' bytecode that can be inlining
+max-maglev-inlined-bytecode-size-small	int	--max-maglev-inlined-bytecode-size-small=27	maximum size of bytecode considered for small function inlining
+max-maglev-inlined-bytecode-size-small-with-heapnum-in-out	int	--max-maglev-inlined-bytecode-size-small-with-heapnum-in-out=75	maximum size of bytecode considered for small function inlining, when the function call has a HeapNumber as input or output
+min-maglev-inlining-frequency	float	--min-maglev-inlining-frequency=0.95	minimum frequency for inlining
+max-turbolev-inline-depth	int	--max-turbolev-inline-depth=50	max depth of functions that Maglev will inline excl. small functions
+maglev-reuse-stack-slots	bool	--maglev-reuse-stack-slots	reuse stack slots in the maglev optimizing compiler
+maglev-untagged-phis	bool	--maglev-untagged-phis	enable phi untagging in the maglev optimizing compiler
+maglev-untagged-phis-bisect-limit	int	--maglev-untagged-phis-bisect-limit=-1	limit the number of Phis we untag in Maglev phi untagging (-1 for unbounded
+turbolev-untagged-phis	bool	--turbolev-untagged-phis	enable phi untagging in the Turbolev optimizing compiler
+maglev-hoist-osr-value-phi-untagging	bool	--maglev-hoist-osr-value-phi-untagging	enable phi untagging to hoist untagging of osr values
+maglev-speculative-hoist-phi-untagging	bool	--no-maglev-speculative-hoist-phi-untagging	enable phi untagging to hoist untagging of loop phi inputs (could still cause deopt loops) (experimental
+maglev-cse	bool	--maglev-cse	common subexpression elimination
+maglev-non-eager-inlining	bool	--no-maglev-non-eager-inlining	enable Maglev non-eager inlining
+turbolev-non-eager-inlining	bool	--turbolev-non-eager-inlining	enable Turbolev non-eager inlining
+turbolev-non-eager-loop-peeling	bool	--turbolev-non-eager-loop-peeling	enable Turbolev non-eager loop peeling
+turbolev-eager-loop-peeling-osr	bool	--turbolev-eager-loop-peeling-osr	use eager loop peeling in Turbolev OSR compiles
+turbolev-trace-loop-peeling	bool	--no-turbolev-trace-loop-peeling	trace turbolev non-eager loop peeling decisions (developer-only
+maglev-filter	string	--maglev-filter="*"	optimization filter for the maglev compiler
+maglev-print-filter	string	--maglev-print-filter="*"	filter for maglev's tracing/printing options
+maglev-assert	bool	--no-maglev-assert	insert extra assertion in maglev code
+maglev-assert-stack-size	bool	--maglev-assert-stack-size	insert stack size checks before every IR node
+maglev-assert-types	bool	--no-maglev-assert-types	Enable additional type assertions in generated code (experimental
+maglev-break-on-entry	bool	--no-maglev-break-on-entry	insert an int3 on maglev entries
+maglev-print-bytecode	bool	--no-maglev-print-bytecode	print bytecode for maglev compiled code
+maglev-print-feedback	bool	--maglev-print-feedback	print feedback vector for maglev compiled code
+maglev-print-inlined	bool	--maglev-print-inlined	print bytecode / feedback vectors also for inlined code
+maglev-print-provenance	bool	--maglev-print-provenance	print Maglev node provenance, ie, file name, bytecode and offset
+print-maglev-code	bool	--no-print-maglev-code	print maglev code (developer-only
+trace-with-compilation-id	bool	--trace-with-compilation-id	prefix maglev/turbolev trace line with a compilation id
+trace-maglev-graph-building	bool	--no-trace-maglev-graph-building	trace maglev graph building (developer-only
+trace-maglev-graph-optimizer	bool	--no-trace-maglev-graph-optimizer	trace maglev graph optimizer (developer-only
+trace-maglev-loop-speeling	bool	--no-trace-maglev-loop-speeling	trace maglev loop SPeeling (developer-only
+trace-maglev-inlining	bool	--no-trace-maglev-inlining	trace maglev inlining (developer-only
+trace-maglev-kna-processor	bool	--no-trace-maglev-kna-processor	trace maglev known node aspects processor (developer-only
+trace-maglev-scope-info	bool	--no-trace-maglev-scope-info	trace maglev scope info (developer-only
+trace-maglev	bool	--no-trace-maglev	trace Maglev IR to JSON (developer-only
+trace-maglev-file-prefix	string	--trace-maglev-file-prefix="maglev"	write maglev trace files with given prefix
+print-maglev-deopt-verbose	bool	--no-print-maglev-deopt-verbose	print verbose deopt info
+print-maglev-graph	bool	--no-print-maglev-graph	print the final maglev graph
+print-maglev-graphs	bool	--no-print-maglev-graphs	print maglev graph across all phases
+trace-maglev-phi-untagging	bool	--no-trace-maglev-phi-untagging	trace maglev phi untagging
+trace-maglev-regalloc	bool	--no-trace-maglev-regalloc	trace maglev register allocation
+maglev-stats	bool	--no-maglev-stats	print Maglev statistics (developer-only
+maglev-stats-nvp	bool	--no-maglev-stats-nvp	print Maglev statistics in machine-readable format (developer-only
+maglev-function-context-specialization	bool	--maglev-function-context-specialization	enable function context specialization in maglev
+additive-safe-int-feedback	bool	--additive-safe-int-feedback	Record AdditiveSafeInteger feedback
+turbolev-additive-safe-int-feedback	bool	--turbolev-additive-safe-int-feedback	Enable the use of AdditiveSafeInteger feedback for Turbolev
+turbofan-additive-safe-int-feedback	bool	--no-turbofan-additive-safe-int-feedback	Enable the use of AdditiveSafeInteger feedback for TurboFan
+enable-enumerated-keyed-access-bytecode	bool	--enable-enumerated-keyed-access-bytecode	enable generating GetEnumeratedKeyedProperty bytecode for keyed access
+dict-property-const-tracking	bool	--no-dict-property-const-tracking	Use const tracking on dictionary properties
+script-context-cells	bool	--script-context-cells	Use context cells in script contexts, ie, const tracking let and mutable numbers
+function-context-cells	bool	--function-context-cells	Use context cells in function contexts
+function-context-cells-max-size	int	--function-context-cells-max-size=2	Max number of context slots allowed in a function context with context cells
+empty-context-extension-dep	bool	--empty-context-extension-dep	Use compilation dependency to avoid dynamic checks for non-empty context extensions
+json-stringify-fast-path	bool	--json-stringify-fast-path	Enable JSON.stringify fast-path
+json-parse-max-heuristically-internalized-strings	uint	--json-parse-max-heuristically-internalized-strings=100000	Maximum number of strings that are eagerly internalized during JSON.parse() based on heuristics. 0 means only strings that must be internalized e.g. property keys will be internalized.
+trace-json-parse-internalization	bool	--no-trace-json-parse-internalization	Print heuristic internalization stats after each JSON.parse() (developer-only
+cache-property-key-string-adds	bool	--cache-property-key-string-adds	Enable caching property keys created by concatenating strings
+smi-string-cache-size	uint	--smi-string-cache-size=8192	Full size of SmiStringCache
+double-string-cache-size	uint	--double-string-cache-size=4096	Full size of DoubleStringCache
+trace-number-string-cache	bool	--no-trace-number-string-cache	Print NumberString caches stats on GC and at the end (developer-only
+maglev-inline-date-accessors	bool	--no-maglev-inline-date-accessors	Inline Date accessors by Maglev
+turbofan-inline-date-accessors	bool	--no-turbofan-inline-date-accessors	Inline Date accessors by TurboFan
+inline-date-accessors	bool	--inline-date-accessors	Inline Date accessors
+extensible-ro-snapshot	bool	--extensible-ro-snapshot	Whether custom embedder snapshots may extend ReadOnlySpace
+max-opt	uint	--max-opt=999	Set the maximal optimisation tier: > 3 == any, 0 == ignition/interpreter, 1 == sparkplug/baseline, 2 == maglev, 3 == turbofan
+efficiency-mode	maybe_bool	--efficiency-mode=unset	Forces efficiency mode on or off, disregarding any dynamic signals. Efficiency mode is optimized for situations with no latency requirements and uses fewer threads.
+battery-saver-mode	maybe_bool	--battery-saver-mode=unset	Forces battery saver mode on or off, disregarding any dynamic signals. Battery saver tries to conserve overall cpu cycles spent.
+memory-saver-mode	maybe_bool	--memory-saver-mode=unset	Forces memory saver mode on or off, disregarding any dynamic signals. Memory saver tries to keep memory footprint low at the expense of extra cpu cycles.
+efficiency-mode-disable-turbofan	bool	--no-efficiency-mode-disable-turbofan	Defer tier-up to turbofan while in efficiency mode.
+efficiency-mode-delay-turbofan-multiply	int	--efficiency-mode-delay-turbofan-multiply=3	Delay tier-up to turbofan to a certain invocation count multipier while in efficiency mode.
+wasm-trace-native	string	--wasm-trace-native=""	Select which native code sequence to use for wasm trace instruction: default or cpuid
+jitless	bool	--no-jitless	Disable runtime allocation of executable memory.
+disable-optimizing-compilers	bool	--no-disable-optimizing-compilers	Disable all optimizing compilers while leaving baseline compilers enabled
+memory-protection-keys	bool	--memory-protection-keys	protect code memory with PKU if available
+force-memory-protection-keys	bool	--no-force-memory-protection-keys	fail if memory protection key support is not available
+assert-types	bool	--no-assert-types	generate runtime type assertions to test the typer
+turboshaft-assert-types	bool	--no-turboshaft-assert-types	generate runtime type assertions to test the turboshaft type system (experimental
+verify-simplified-lowering	bool	--no-verify-simplified-lowering	verify graph generated by simplified lowering
+trace-compilation-dependencies	bool	--no-trace-compilation-dependencies	trace code dependencies (developer-only
+unmap-holes	bool	--unmap-holes	unmap the page containing the holes.
+allocation-site-tracking	bool	--allocation-site-tracking	Enable allocation site tracking
+allocation-site-pretenuring	bool	--allocation-site-pretenuring	pretenure with allocation sites
+page-promotion	bool	--page-promotion	promote pages based on utilization
+page-promotion-threshold	int	--page-promotion-threshold=70	min percentage of live bytes on a page to enable fast evacuation in full GCs
+minor-ms-page-promotion-threshold	int	--minor-ms-page-promotion-threshold=50	min percentage of live bytes on a page to enable fast evacuation in MinorMS
+minor-ms-page-promotion-max-lab-threshold	int	--minor-ms-page-promotion-max-lab-threshold=30	max percentage of labs out of a page to still be considered for page promotion
+minor-ms-max-page-age	uint	--minor-ms-max-page-age=4	max age for a page after which it is force promoted to old space
+trace-page-promotions	bool	--no-trace-page-promotions	trace page promotion decisions (developer-only
+trace-pretenuring	bool	--no-trace-pretenuring	trace pretenuring decisions of HAllocate instructions (developer-only
+trace-pretenuring-statistics	bool	--no-trace-pretenuring-statistics	trace allocation site pretenuring statistics (developer-only
+trace-resize-large-object	bool	--no-trace-resize-large-object	trace resizing of large objects (developer-only
+track-field-types	bool	--track-field-types	track field types
+trace-block-coverage	bool	--no-trace-block-coverage	trace collected block coverage information (developer-only
+trace-protector-invalidation	bool	--no-trace-protector-invalidation	trace protector cell invalidations (developer-only
+zero-unused-memory	bool	--zero-unused-memory	Zero unused memory (except for memory which was discarded) on memory reducing GCs.
+high-end-android	bool	--no-high-end-android	Enables high-end mode unconditionally for Android.
+high-end-android-physical-memory-threshold	uint	--high-end-android-physical-memory-threshold=8	Enables high-end mode for devices with more than X GB of physical memory (if X greater than 0).
+minor-ms-shortcut-strings	bool	--no-minor-ms-shortcut-strings	short cut strings during marking
+feedback-normalization	bool	--no-feedback-normalization	feed back normalization to constructors (experimental
+internalize-on-the-fly	bool	--internalize-on-the-fly	internalize string keys for generic keyed ICs on the fly
+unbox-double-arrays	bool	--unbox-double-arrays	automatically unbox arrays of doubles
+string-slices	bool	--string-slices	use string slices
+invocation-count-for-feedback-allocation	int	--invocation-count-for-feedback-allocation=8	invocation count required for allocating feedback vectors
+invocation-count-for-maglev	int	--invocation-count-for-maglev=400	invocation count required for optimizing with Maglev
+invocation-count-for-maglev-osr	int	--invocation-count-for-maglev-osr=100	invocation count required for maglev OSR
+osr-from-maglev	int	--osr-from-maglev=3	bitset mode for OSR from Maglev to Turbofan (0=off, 1=on OSR compile, 2=if loop was OSR'd, 4=always
+osr-from-maglev-interrupt-scale-factor	float	--osr-from-maglev-interrupt-scale-factor=0.8	Scale interrupt budget reduction for OSR from Maglev vs. OSR to Maglev
+always-osr-from-maglev	bool	--no-always-osr-from-maglev	whether we try to OSR to Turbofan from any Maglev (alias for --osr-from-maglev=4
+invocation-count-for-turbofan	int	--invocation-count-for-turbofan=3000	invocation count required for optimizing with TurboFan
+invocation-count-for-osr	int	--invocation-count-for-osr=500	invocation count required for OSR
+invocation-count-for-osr-factor-while-tiering-in-progress	float	--invocation-count-for-osr-factor-while-tiering-in-progress=3	invocation count factor while waiting for code to compile
+osr-to-tierup	uint	--osr-to-tierup=1	number to decrease the invocation budget by when we follow OSR
+minimum-invocations-after-ic-update	int	--minimum-invocations-after-ic-update=500	How long to minimally wait after IC update before tier up
+minimum-invocations-before-optimization	int	--minimum-invocations-before-optimization=2	Minimum number of invocations we need before non-OSR optimization
+jit-fuzzing	bool	--no-jit-fuzzing	Set JIT tiering thresholds suitable for JIT fuzzing
+use-std-math-pow	bool	--use-std-math-pow	use std::pow instead of our custom implementation
+use-ic	bool	--use-ic	use inline caching
+lazy-feedback-allocation	bool	--lazy-feedback-allocation	Allocate feedback vectors lazily
+stress-ic	bool	--no-stress-ic	exercise interesting paths in ICs more often
+ignition-elide-noneffectful-bytecodes	bool	--ignition-elide-noneffectful-bytecodes	elide bytecodes which won't have any external effect
+ignition-reo	bool	--ignition-reo	use ignition register equivalence optimizer
+ignition-filter-expression-positions	bool	--ignition-filter-expression-positions	filter expression positions before the bytecode pipeline
+ignition-share-named-property-feedback	bool	--ignition-share-named-property-feedback	share feedback slots when loading the same named property from the same object
+ignition-elide-redundant-tdz-checks	bool	--ignition-elide-redundant-tdz-checks	elide TDZ checks dominated by other TDZ checks
+print-bytecode	bool	--no-print-bytecode	print bytecode generated by ignition interpreter (developer-only
+enable-lazy-source-positions	bool	--enable-lazy-source-positions	skip generating source positions during initial compile but regenerate when actually required
+stress-lazy-source-positions	bool	--no-stress-lazy-source-positions	collect lazy source positions immediately after lazy compile
+stress-lazy	bool	--no-stress-lazy	stress lazy compilation
+print-bytecode-filter	string	--print-bytecode-filter="*"	filter for selecting which functions to print bytecode
+omit-default-ctors	bool	--omit-default-ctors	omit calling default ctors in bytecode
+trace-ignition-codegen	bool	--no-trace-ignition-codegen	trace the codegen of ignition interpreter bytecode handlers (developer-only
+trace-track-allocation-sites	bool	--no-trace-track-allocation-sites	trace the tracking of allocation sites (developer-only
+trace-migration	bool	--no-trace-migration	trace object migration (developer-only
+trace-generalization	bool	--no-trace-generalization	trace map generalization (developer-only
+sparkplug	bool	--sparkplug	enable Sparkplug baseline compiler
+always-sparkplug	bool	--no-always-sparkplug	directly tier up to Sparkplug code
+baseline-batch-compilation	bool	--baseline-batch-compilation	batch compile Sparkplug code
+concurrent-sparkplug	bool	--concurrent-sparkplug	compile Sparkplug code in a background thread
+concurrent-sparkplug-max-threads	uint	--concurrent-sparkplug-max-threads=1	max number of threads that concurrent Sparkplug can use (0 for unbounded
+concurrent-sparkplug-high-priority-threads	bool	--no-concurrent-sparkplug-high-priority-threads	use high priority compiler threads for concurrent Sparkplug
+sparkplug-filter	string	--sparkplug-filter="*"	filter for Sparkplug baseline compiler
+sparkplug-needs-short-builtins	bool	--no-sparkplug-needs-short-builtins	only enable Sparkplug baseline compiler when --short-builtin-calls are also enabled
+baseline-batch-compilation-threshold	int	--baseline-batch-compilation-threshold=4096	the estimated instruction size of a batch to trigger compilation
+trace-baseline	bool	--no-trace-baseline	trace baseline compilation (developer-only
+trace-baseline-batch-compilation	bool	--no-trace-baseline-batch-compilation	trace baseline batch compilation (developer-only
+shared-strings	bool	--no-shared-strings	allow sharing of strings
+shared-string-table	bool	--no-shared-string-table	internalize strings into shared table (experimental
+always-use-string-forwarding-table	bool	--no-always-use-string-forwarding-table	use string forwarding table instead of thin strings for all strings (experimental
+transition-strings-during-gc-with-stack	bool	--no-transition-strings-during-gc-with-stack	Transition strings during a full GC with stack
+initial-shared-heap-size	size_t	--initial-shared-heap-size=0	initial size of the shared heap (in Mbytes); other heap size flags (e.g. initial_heap_size) take precedence
+max-shared-heap-size	size_t	--max-shared-heap-size=0	max size of the shared heap (in Mbytes); other heap size flags (e.g. max_shared_heap_size) take precedence
+concurrent-builtin-generation	bool	--no-concurrent-builtin-generation	generate builtins concurrently on separate threads in mksnapshot
+concurrent-recompilation	bool	--concurrent-recompilation	optimizing hot functions asynchronously on a separate thread
+trace-concurrent-recompilation	bool	--no-trace-concurrent-recompilation	track concurrent recompilation (developer-only
+concurrent-recompilation-queue-length	int	--concurrent-recompilation-queue-length=8	the length of the concurrent compilation queue
+concurrent-recompilation-delay	int	--concurrent-recompilation-delay=0	artificial compilation delay in ms
+concurrent-recompilation-front-running	bool	--concurrent-recompilation-front-running	move compile jobs to the front if recompilation is requested multiple times
+concurrent-turbofan-max-threads	uint	--concurrent-turbofan-max-threads=4	max number of threads that concurrent Turbofan can use (0 for unbounded
+stress-concurrent-inlining	bool	--no-stress-concurrent-inlining	create additional concurrent optimization jobs but throw away result
+maglev-overwrite-budget	bool	--no-maglev-overwrite-budget	whether maglev resets the interrupt budget
+maglev-overwrite-osr-budget	bool	--no-maglev-overwrite-osr-budget	whether maglev resets the OSR interrupt budget
+stress-concurrent-inlining-attach-code	bool	--no-stress-concurrent-inlining-attach-code	create additional concurrent optimization jobs
+max-serializer-nesting	int	--max-serializer-nesting=25	maximum levels for nesting child serializers
+trace-heap-broker-verbose	bool	--no-trace-heap-broker-verbose	trace the heap broker verbosely (all reports) (developer-only
+trace-heap-broker	bool	--no-trace-heap-broker	trace the heap broker (reports on missing data only) (developer-only
+stress-runs	int	--stress-runs=0	number of stress runs
+deopt-every-n-times	int	--deopt-every-n-times=0	deoptimize every n times a deopt point is passed
+print-deopt-stress	bool	--no-print-deopt-stress	print number of possible deopt points
+disable-loop-stack-checks	bool	--no-disable-loop-stack-checks	disable loop stack checks (for testing/fuzzing only
+turbofan	bool	--turbofan	use the Turbofan optimizing compiler for JavaScript code (Wasm uses separate flags
+turbo-always-optimize-spills	bool	--turbo-always-optimize-spills	optimize placement of all spill instructions, not just loop-top phis
+turbo-wasm-address-reassociation	bool	--turbo-wasm-address-reassociation	refactor address components for immediate indexing
+concurrent-turbo-tracing	bool	--no-concurrent-turbo-tracing	allow concurrent compilation to happen in combination with trace-turbo* flags
+optimize-maglev-optimizes-to-turbofan	bool	--no-optimize-maglev-optimizes-to-turbofan	make OptimizeMaglevOnNextCall optimize to turbofan instead of maglev
+turbo-filter	string	--turbo-filter="*"	optimization filter for TurboFan compiler
+trace-turbo	bool	--no-trace-turbo	trace generated TurboFan IR (developer-only
+trace-turbo-path	string	--trace-turbo-path=""	directory to dump generated TurboFan IR to
+trace-turbo-filter	string	--trace-turbo-filter="*"	filter for tracing turbofan compilation
+trace-turbo-graph	bool	--no-trace-turbo-graph	trace generated TurboFan graphs (developer-only
+trace-turbo-scheduled	bool	--no-trace-turbo-scheduled	trace TurboFan IR with schedule (developer-only
+trace-turbo-file-prefix	string	--trace-turbo-file-prefix="turbo"	trace turbo graph to a file with given prefix
+trace-turbo-cfg-file	string	--trace-turbo-cfg-file=""	trace turbo cfg graph (for C1 visualizer) to a given file name
+trace-turbo-types	bool	--trace-turbo-types	trace TurboFan's types
+trace-turbo-scheduler	bool	--no-trace-turbo-scheduler	trace TurboFan's scheduler
+trace-turbo-reduction	bool	--no-trace-turbo-reduction	trace TurboFan's various reducers
+trace-turbo-bailouts	bool	--no-trace-turbo-bailouts	trace TurboFan's various bailouts
+trace-turbo-trimming	bool	--no-trace-turbo-trimming	trace TurboFan's graph trimmer
+trace-turbo-jt	bool	--no-trace-turbo-jt	trace TurboFan's jump threading
+trace-turbo-ceq	bool	--no-trace-turbo-ceq	trace TurboFan's control equivalence
+trace-turbo-loop	bool	--no-trace-turbo-loop	trace TurboFan's loop optimizations
+trace-turbo-alloc	bool	--no-trace-turbo-alloc	trace TurboFan's register allocator
+trace-all-uses	bool	--no-trace-all-uses	trace all use positions
+trace-representation	bool	--no-trace-representation	trace representation types
+trace-turbo-stack-accesses	bool	--no-trace-turbo-stack-accesses	trace stack load/store counters for optimized code in run-time (x64 only
+fuzzing-and-concurrent-recompilation	bool	--fuzzing-and-concurrent-recompilation	fuzzing && concurrent_recompilation
+turbo-verify	bool	--no-turbo-verify	verify TurboFan graphs at each phase
+turbo-verify-machine-graph	string	--turbo-verify-machine-graph=""	verify TurboFan machine graph before instruction selection
+verify-csa	bool	--no-verify-csa	verify TurboFan machine graph of code stubs
+trace-verify-csa	bool	--no-trace-verify-csa	trace code stubs verification (developer-only
+csa-trap-on-node	string	--csa-trap-on-node=""	trigger break point when a node with given id is created in given stub. The format is: StubName,NodeId
+builtins-effects-src	string	--builtins-effects-src=""	path where to generate builtins-effects.h (used for mksnapshot only
+fixed-array-bounds-checks	bool	--fixed-array-bounds-checks	enable FixedArray bounds checks
+turbo-stats	bool	--no-turbo-stats	print TurboFan statistics
+turbo-stats-nvp	bool	--no-turbo-stats-nvp	print TurboFan statistics in machine-readable format
+turbo-stats-wasm	bool	--no-turbo-stats-wasm	print TurboFan statistics of wasm compilations
+turbo-splitting	bool	--turbo-splitting	split nodes during scheduling in TurboFan
+turbo-inlining	bool	--turbo-inlining	enable inlining in TurboFan
+turbo-elide-frames	bool	--turbo-elide-frames	enable frame elision in TurboFan
+max-inlined-bytecode-size	int	--max-inlined-bytecode-size=460	maximum size of bytecode for a single inlining
+max-inlined-bytecode-size-cumulative	int	--max-inlined-bytecode-size-cumulative=920	maximum cumulative size of bytecode considered for inlining
+max-inlined-bytecode-size-absolute	int	--max-inlined-bytecode-size-absolute=4600	maximum absolute size of bytecode considered for inlining
+max-inlined-bytecode-size-small-total	int	--max-inlined-bytecode-size-small-total=30000	maximum size of small functions' bytecode that can be inlining
+reserve-inline-budget-scale-factor	float	--reserve-inline-budget-scale-factor=1.2	scale factor of bytecode size used to calculate the inlining budget
+max-inlined-bytecode-size-small	int	--max-inlined-bytecode-size-small=30	maximum size of bytecode considered for small function inlining
+max-inlined-bytecode-size-small-with-heapnum-in-out	int	--max-inlined-bytecode-size-small-with-heapnum-in-out=75	maximum size of bytecode considered for small function inlining, when the function call has a HeapNumber as input or output
+max-optimized-bytecode-size	int	--max-optimized-bytecode-size=61440	maximum bytecode size to be considered for turbofan optimization; too high values may cause the compiler to hit (release) assertions
+max-maglev-optimized-bytecode-size	int	--max-maglev-optimized-bytecode-size=524288	maximum bytecode size to be considered for maglev optimization
+min-inlining-frequency	float	--min-inlining-frequency=0.15	minimum frequency for inlining
+stress-inline	bool	--no-stress-inline	set high thresholds for inlining to inline as much as possible
+trace-turbo-inlining	bool	--no-trace-turbo-inlining	trace TurboFan inlining (developer-only
+turbo-inline-array-builtins	bool	--turbo-inline-array-builtins	inline array builtins in TurboFan code
+use-osr	bool	--use-osr	use on-stack replacement
+maglev-osr	bool	--maglev-osr	use maglev as on-stack replacement target
+max-maglev-eager-inlined-bytecode-size	int	--max-maglev-eager-inlined-bytecode-size=30	maximum size of bytecode considered for eager inlining
+max-turbolev-eager-inlined-bytecode-size	int	--max-turbolev-eager-inlined-bytecode-size=30	maximum size of bytecode considered for eager inlining
+concurrent-osr	bool	--concurrent-osr	enable concurrent OSR
+maglev-allocation-folding	int	--maglev-allocation-folding=2	maglev allocation folding level
+maglev-escape-analysis	bool	--maglev-escape-analysis	avoid inlined allocation of objects that cannot escape
+trace-maglev-escape-analysis	bool	--no-trace-maglev-escape-analysis	trace maglev escape analysis (developer-only
+maglev-object-tracking	bool	--no-maglev-object-tracking	track object changes to avoid escaping them (experimental
+trace-maglev-object-tracking	bool	--no-trace-maglev-object-tracking	trace load/stores from maglev virtual objects (developer-only
+turbo-string-builder	bool	--no-turbo-string-builder	use TurboFan fast string builder
+trace-osr	bool	--no-trace-osr	trace on-stack replacement (developer-only
+log-or-trace-osr	bool	--no-log-or-trace-osr	internal helper flag, please use --trace-osr instead.
+analyze-environment-liveness	bool	--analyze-environment-liveness	analyze liveness of environment slots and zap dead values
+trace-environment-liveness	bool	--no-trace-environment-liveness	trace liveness of local variable slots (developer-only
+turbo-load-elimination	bool	--turbo-load-elimination	enable load elimination in TurboFan
+trace-turbo-load-elimination	bool	--no-trace-turbo-load-elimination	trace TurboFan load elimination (developer-only
+turbo-profiling	bool	--no-turbo-profiling	enable basic block profiling in TurboFan
+turbo-profiling-verbose	bool	--no-turbo-profiling-verbose	enable basic block profiling in TurboFan, and include each function's schedule and disassembly in the output
+turbo-profiling-output	string	--turbo-profiling-output=""	emit data about basic block usage in builtins to this file (requires that V8 was built with v8_enable_builtins_profiling=true
+reorder-builtins	bool	--no-reorder-builtins	enable builtin reordering when run mksnapshot.
+abort-on-bad-builtin-profile-data	bool	--no-abort-on-bad-builtin-profile-data	flag for mksnapshot, abort if builtins profile can't be applied
+warn-about-builtin-profile-data	bool	--no-warn-about-builtin-profile-data	flag for mksnapshot, emit warnings when applying builtin profile data
+dump-builtins-hashes-to-file	string	--dump-builtins-hashes-to-file=""	flag for mksnapshot, dump CSA builtins graph hashes to this file
+turbo-verify-allocation	bool	--no-turbo-verify-allocation	verify register allocation in TurboFan
+turbo-move-optimization	bool	--turbo-move-optimization	optimize gap moves in TurboFan
+turbo-jt	bool	--turbo-jt	enable jump threading in TurboFan
+turbo-loop-peeling	bool	--turbo-loop-peeling	TurboFan loop peeling
+turbo-loop-variable	bool	--turbo-loop-variable	TurboFan loop variable optimization
+turbo-loop-rotation	bool	--turbo-loop-rotation	TurboFan loop rotation
+turbo-cf-optimization	bool	--turbo-cf-optimization	optimize control flow in TurboFan
+turbo-escape	bool	--turbo-escape	enable escape analysis
+turbo-allocation-folding	bool	--turbo-allocation-folding	TurboFan allocation folding
+turbo-instruction-scheduling	bool	--no-turbo-instruction-scheduling	enable instruction scheduling in TurboFan
+experimental-turbo-instruction-scheduling	bool	--no-experimental-turbo-instruction-scheduling	enable experimental instruction scheduling in TurboFan
+turbo-stress-instruction-scheduling	bool	--no-turbo-stress-instruction-scheduling	randomly schedule instructions to stress dependency tracking
+trace-turbo-instruction-scheduling	bool	--no-trace-turbo-instruction-scheduling	trace TurboShaft's instruction scheduler
+turbo-store-elimination	bool	--turbo-store-elimination	enable store-store elimination in TurboFan
+trace-store-elimination	bool	--no-trace-store-elimination	trace store elimination (developer-only
+turbo-typer-hardening	bool	--turbo-typer-hardening	extra bounds checks to protect against some known typer mismatch exploit techniques (best effort
+turbo-rewrite-far-jumps	bool	--turbo-rewrite-far-jumps	rewrite far to near jumps (ia32,x64
+stress-gc-during-compilation	bool	--no-stress-gc-during-compilation	simulate GC/compiler thread race related to https://crbug.com/v8/8520
+turbo-fast-api-calls	bool	--turbo-fast-api-calls	enable fast API calls from TurboFan
+fast-api-allow-float-in-sim	bool	--no-fast-api-allow-float-in-sim	allow float parameters to be passed in simulator mode
+turbo-inline-js-wasm-calls	bool	--turbo-inline-js-wasm-calls	inline JS->Wasm calls (specifically: inline JS-to-Wasm wrappers and then the body of the Wasm function, if applicable
+turbo-optimize-inlined-js-wasm-wrappers	bool	--no-turbo-optimize-inlined-js-wasm-wrappers	Run additional optimizations (especially load-elimination) on inlined JS-to-Wasm wrappers
+turbo-optimize-apply	bool	--turbo-optimize-apply	optimize Function.prototype.apply
+turbo-optimize-math-minmax	bool	--turbo-optimize-math-minmax	optimize call math.min/max with double array
+turboshaft	bool	--turboshaft	enable TurboFan's Turboshaft phases for JS
+turboshaft-enable-debug-features	bool	--no-turboshaft-enable-debug-features	enables Turboshaft's DebugPrint, StaticAssert and CheckTurboshaftTypeOf operations
+turboshaft-wasm-load-elimination	bool	--turboshaft-wasm-load-elimination	enable Turboshaft's WasmLoadElimination
+wasm-in-js-inlining-body	bool	--wasm-in-js-inlining-body	inline Wasm code into JS functions via Turboshaft. This requires inlining the wrapper, see --wasm-in-js-inlining-wrapper. For controlling the inlining in the old Turbofan pipeline, see --turbo-inline-js-wasm-calls.
+wasm-in-js-inlining-wrapper	bool	--wasm-in-js-inlining-wrapper	inline JS-to-Wasm wrappers via Turboshaft/Turbolev.
+wasm-in-js-inlining-opt	bool	--no-wasm-in-js-inlining-opt	enable optimizations for Wasm-in-JS inlining in Turboshaft (experimental
+turboshaft-load-elimination	bool	--turboshaft-load-elimination	enable Turboshaft's low-level load elimination for JS
+turboshaft-loop-unrolling	bool	--turboshaft-loop-unrolling	enable Turboshaft's loop unrolling
+turboshaft-loop-optimization	bool	--no-turboshaft-loop-optimization	enable Turboshaft's loop optimization phase (experimental
+turboshaft-random-rescheduling	bool	--no-turboshaft-random-rescheduling	enable Turboshaft's random rescheduling phase (experimental
+turboshaft-string-concat-escape-analysis	bool	--turboshaft-string-concat-escape-analysis	enable Turboshaft's escape analysis for string concatenation
+turboshaft-trusted-load-elimination	bool	--turboshaft-trusted-load-elimination	enable Turboshaft's low level load elimination for trusted loads (JS and Wasm
+turboshaft-typed-optimizations	bool	--no-turboshaft-typed-optimizations	enable an additional Turboshaft phase that performs optimizations based on type information (experimental
+wasm-simd-opt	bool	--no-wasm-simd-opt	enable optimizations for Webassembly SIMD
+future-wasm-simd-opt	bool	--no-future-wasm-simd-opt	enable extra optimizations for Webassembly SIMD
+wasm-deinterleave-loads	bool	--no-wasm-deinterleave-loads	enable deinterleaving loads for Webassembly SIMD
+turbolev	bool	--no-turbolev	use Turbolev (≈ Maglev + Turboshaft combined) as the 4th tier compiler instead of Turbofan
+print-turbolev-frontend	bool	--no-print-turbolev-frontend	print Turbolev frontend (Maglev graphs) (developer-only
+turbolev-phase-filter	string	--turbolev-phase-filter="*"	filter for turbolev phases (comma-separated list of phase names
+print-turbolev-inline-functions	bool	--no-print-turbolev-inline-functions	print Turbolev inline functions (developer-only
+turbolev-future	bool	--no-turbolev-future	enable Turbolev features that we want to ship in the not-too-far future (experimental
+turbolev-escape-analysis	bool	--no-turbolev-escape-analysis	enable escape analysis for Turbolev (experimental
+trace-turbolev-escape-analysis	bool	--no-trace-turbolev-escape-analysis	enable tracing for Turbolev's escape analysis phase (developer-only
+typed-array-length-loading	bool	--typed-array-length-loading	Enable specializing loading the TypedArray length in Maglev / Turbofan
+deduplicate-heap-number-requests	bool	--no-deduplicate-heap-number-requests	avoid duplicated HeapNumber materializations in HeapNumberRequests
+turboshaft-trace-reduction	bool	--no-turboshaft-trace-reduction	trace individual Turboshaft reduction steps
+turboshaft-trace-emitted	bool	--no-turboshaft-trace-emitted	trace emitted Turboshaft instructions
+turboshaft-trace-intermediate-reductions	bool	--no-turboshaft-trace-intermediate-reductions	trace intermediate Turboshaft reduction steps
+turboshaft-trace-load-elimination	bool	--no-turboshaft-trace-load-elimination	trace Turboshaft's late load elimination
+turboshaft-trace-store-store-elimination	bool	--no-turboshaft-trace-store-store-elimination	trace Turboshaft's store store elimination
+turboshaft-trace-if-else-to-switch	bool	--no-turboshaft-trace-if-else-to-switch	trace Turboshaft's if-else to switch reducer
+verify-turboshaft	bool	--no-verify-turboshaft	enable various verifications on Turboshaft
+profile-guided-optimization	bool	--profile-guided-optimization	profile guided optimization
+profile-guided-optimization-for-empty-feedback-vector	bool	--profile-guided-optimization-for-empty-feedback-vector	profile guided optimization for empty feedback vector
+invocation-count-for-early-optimization	int	--invocation-count-for-early-optimization=30	invocation count threshold for early optimization
+invocation-count-for-maglev-with-delay	int	--invocation-count-for-maglev-with-delay=600	invocation count for maglev for functions which according to profile_guided_optimization are likely to deoptimize before reaching this invocation count
+optimize-for-size	bool	--no-optimize-for-size	Enables optimizations which favor memory size over execution speed
+reopt-after-lazy-deopts	bool	--reopt-after-lazy-deopts	Immediately re-optimize code after some lazy deopts
+verify-get-js-builtin-state	bool	--no-verify-get-js-builtin-state	Enable verification of Builtins::GetJSBuiltinState().
+experimental-fuzzing	bool	--no-experimental-fuzzing	Implies all experimental pre-staged features that can already be fuzzed but are not ready for staging yet. (experimental
+future	bool	--no-future	Implies all staged features that we want to ship in the not-too-far future
+harmony	bool	--no-harmony	enable all completed harmony features
+js-staging	bool	--no-js-staging	enable all completed JavaScript features
+wasm-staging	bool	--no-wasm-staging	enable staged wasm features
+js-shipping	bool	--js-shipping	enable all shipped JavaScript features
+harmony-shipping	bool	--harmony-shipping	enable all shipped harmony features
+harmony-shadow-realm	bool	--no-harmony-shadow-realm	enable harmony ShadowRealm for JS (experimental
+harmony-struct	bool	--no-harmony-struct	enable harmony structs, shared structs, and shared arrays for JS (experimental
+harmony-intl-best-fit-matcher	bool	--no-harmony-intl-best-fit-matcher	enable Intl BestFitMatcher for JS (experimental
+js-decorators	bool	--no-js-decorators	enable decorators for JS (experimental
+js-source-phase-imports	bool	--no-js-source-phase-imports	enable source phase imports for JS (experimental
+js-regexp-buffer-boundaries	bool	--no-js-regexp-buffer-boundaries	enable RegExp \A \z \Z buffer boundary assertions for JS (experimental
+sparkplug-inline-smi	bool	--no-sparkplug-inline-smi	enable inline the Smi fast path of embedded feedback operations into JS baseline code (experimental
+always-specialize-for-script-context	bool	--no-always-specialize-for-script-context	enable always specialize for script contexts in optimized code (experimental
+wasm-instruction-tracing	bool	--no-wasm-instruction-tracing	enable instruction tracing section for Wasm (experimental
+wasm-shared	bool	--no-wasm-shared	enable shared-everything threads for Wasm (experimental
+wasm-fp16	bool	--no-wasm-fp16	enable fp16 for Wasm (experimental
+wasm-memory-control	bool	--no-wasm-memory-control	enable memory control for Wasm (experimental
+wasm-wasmfx	bool	--no-wasm-wasmfx	enable core stack switching for Wasm (experimental
+wasm-compilation-hints	bool	--no-wasm-compilation-hints	enable compilation hints for Wasm (experimental
+wasm-growable-stacks	bool	--no-wasm-growable-stacks	enable growable stacks for jspi for Wasm (experimental
+wasm-compact-imports	bool	--no-wasm-compact-imports	enable compact import section for Wasm (experimental
+wasm-stringref	bool	--no-wasm-stringref	enable reference-typed strings for Wasm (experimental
+wasm-imported-strings-utf8	bool	--no-wasm-imported-strings-utf8	enable imported strings (utf8 features) for Wasm (experimental
+wasm-acquire-release	bool	--no-wasm-acquire-release	enable acquire_release memory ordering for Wasm (experimental
+js-immutable-arraybuffer	bool	--no-js-immutable-arraybuffer	enable Immutable ArrayBuffer for JS
+js-import-bytes	bool	--no-js-import-bytes	enable import bytes for JS
+js-defer-import-eval	bool	--no-js-defer-import-eval	enable defer import eval for JS
+wasm-custom-descriptors	bool	--no-wasm-custom-descriptors	enable custom descriptors for Wasm
+wasm-revectorize	bool	--no-wasm-revectorize	enable 128 to 256 bit SIMD re-vectorization for Wasm
+wasm-wide-arithmetic	bool	--no-wasm-wide-arithmetic	enable wide arithmetic for Wasm
+harmony-import-attributes	bool	--harmony-import-attributes	enable harmony import attributes for JS
+harmony-temporal	bool	--harmony-temporal	enable Temporal for JS
+js-esm-ns-reexport	bool	--js-esm-ns-reexport	enable Support diamond-importing re-expored namespaces (https://github.com/tc39/ecma262/pull/3715) for JS
+js-iterator-join	bool	--js-iterator-join	enable Iterator.prototype.join for JS
+js-iterator-sequencing	bool	--js-iterator-sequencing	enable iterator sequencing for JS
+js-joint-iteration	bool	--js-joint-iteration	enable joint iteration for JS
+js-pr-3883	bool	--js-pr-3883	enable Promise.try not wrapping the result in an extra promise in the non-throwing case (https://github.com/tc39/ecma262/pull/3883) for JS
+js-iterator-includes	bool	--js-iterator-includes	enable Iterator.prototype.includes for JS
+js-import-text	bool	--js-import-text	enable import text for JS
+wasm-legacy-eh	bool	--wasm-legacy-eh	enable legacy exception handling opcodes for Wasm
+sparkplug-plus	bool	--sparkplug-plus	enable dynamic patching on JS baseline code
+homomorphic-ic	bool	--homomorphic-ic	enable Homomorphic IC state for same-handler highly polymorphic ICs
+code-cache-source-hash-sha256	bool	--code-cache-source-hash-sha256	enable hashing code cache source string with SHA256 instead of string length
+wasm-generic-wrapper	bool	--wasm-generic-wrapper	allow use of the generic js-to-wasm wrapper instead of per-signature wrappers
+wasm-unsafe-fast-api-wrapper	bool	--no-wasm-unsafe-fast-api-wrapper	allow use of the unsafe fast API wrapper
+wasm-num-compilation-tasks	int	--wasm-num-compilation-tasks=128	maximum number of parallel compilation tasks for wasm
+trace-wasm-native-heap	bool	--no-trace-wasm-native-heap	trace wasm native heap events
+trace-wasm-offheap-memory	bool	--no-trace-wasm-offheap-memory	print details of wasm off-heap memory when the memory measurement API is used (developer-only
+print-wasm-offheap-memory-size	bool	--no-print-wasm-offheap-memory-size	print off-heap memory consumption per module and engine when they die
+trace-wasm-serialization	bool	--no-trace-wasm-serialization	trace serialization/deserialization
+wasm-test-streaming	bool	--no-wasm-test-streaming	use streaming compilation instead of async compilation for tests
+wasm-native-module-cache	bool	--wasm-native-module-cache	enable the native module cache
+wasm-max-mem-pages	uint	--wasm-max-mem-pages=4294967295	maximum number of 64KiB memory pages per wasm memory
+wasm-max-table-size	uint	--wasm-max-table-size=10000000	maximum table size of a wasm instance
+wasm-max-committed-code-mb	uint	--wasm-max-committed-code-mb=4095	maximum committed code space for wasm (in MB
+wasm-max-code-space-size-mb	uint	--wasm-max-code-space-size-mb=1024	maximum size of a single wasm code space
+wasm-tier-up	bool	--wasm-tier-up	enable tier up to the optimizing compiler (requires --liftoff to have an effect
+wasm-dynamic-tiering	bool	--wasm-dynamic-tiering	enable dynamic tier up to the optimizing compiler
+wasm-sync-tier-up	bool	--no-wasm-sync-tier-up	run Wasm tier up jobs synchronously
+wasm-tiering-budget	int	--wasm-tiering-budget=13000000	budget for dynamic tiering (rough approximation of bytes executed
+wasm-wrapper-tiering-budget	int	--wasm-wrapper-tiering-budget=1000	budget for wrapper tierup (number of calls until tier-up
+max-wasm-functions	int	--max-wasm-functions=1000000	maximum number of wasm functions defined in a module
+wasm-caching-threshold	int	--wasm-caching-threshold=1000	the amount of wasm top tier code that triggers the next caching event
+wasm-caching-hard-threshold	int	--wasm-caching-hard-threshold=1000000	the amount of wasm top tier code that triggers caching immediately, ignoring the --wasm-caching-timeout-ms
+wasm-caching-timeout-ms	int	--wasm-caching-timeout-ms=2000	only trigger caching if no new code was compiled within this timeout (0 to disable this logic and only use --wasm-caching-threshold
+trace-wasm-compilation-times	bool	--no-trace-wasm-compilation-times	print how long it took to compile each wasm function (developer-only
+wasm-tier-up-filter	int	--wasm-tier-up-filter=-1	only tier-up function with this index
+wasm-eager-tier-up-function	int	--wasm-eager-tier-up-function=-1	eagerly tier-up function with this index
+trace-wasm-decoder	bool	--no-trace-wasm-decoder	trace decoding of wasm code
+trace-wasm-compiler	bool	--no-trace-wasm-compiler	trace compiling of wasm code
+trace-wasm-streaming	bool	--no-trace-wasm-streaming	trace streaming compilation of wasm code
+trace-wasm-stack-switching	bool	--no-trace-wasm-stack-switching	trace wasm stack switching
+stress-wasm-stack-switching	bool	--no-stress-wasm-stack-switching	Always run wasm on a secondary stack, even when it is called with a regular (non-JSPI) export
+wasm-stack-switching-stack-size	int	--wasm-stack-switching-stack-size=984	default size of stacks for wasm stack-switching (in kB
+wasm-stack-pool-capacity-mb	int	--wasm-stack-pool-capacity-mb=500	default capacity for the wasm stack pool in MB, -1 for unlimited
+liftoff	bool	--liftoff	enable Liftoff, the baseline compiler for WebAssembly
+liftoff-only	bool	--no-liftoff-only	disallow TurboFan compilation for WebAssembly (for testing
+enable-testing-opcode-in-wasm	bool	--no-enable-testing-opcode-in-wasm	enables a testing opcode in wasm that is only implemented in TurboFan
+trace-liftoff	bool	--no-trace-liftoff	trace Liftoff, the baseline compiler for WebAssembly
+trace-wasm-memory	bool	--no-trace-wasm-memory	print all memory updates performed in wasm code (developer-only
+trace-wasm-globals	bool	--no-trace-wasm-globals	print all global variable updates performed in wasm code (developer-only
+wasm-tier-mask-for-testing	int	--wasm-tier-mask-for-testing=0	bitmask of declared(!) function indices to compile with TurboFan instead of Liftoff
+wasm-debug-mask-for-testing	int	--wasm-debug-mask-for-testing=0	bitmask of declared(!) function indices to compile for debugging, only applies if the tier is Liftoff
+wasm-pgo-to-file	bool	--no-wasm-pgo-to-file	experimental: dump Wasm PGO information to a local file (for testing) (developer-only
+wasm-pgo-from-file	bool	--no-wasm-pgo-from-file	experimental: read and use Wasm PGO data from a local file (for testing) (developer-only
+dump-wasm-module	bool	--no-dump-wasm-module	dump wasm module bytes
+dump-wasm-module-path	string	--dump-wasm-module-path=""	directory to dump wasm modules to
+wasm-fast-api	bool	--no-wasm-fast-api	Enable direct calls from wasm to fast API functions with bound call function to pass the receiver as first parameter (experimental
+wasm-assert-types	bool	--no-wasm-assert-types	Enable additional type assertions in generated code (e.g. turbofan) (experimental
+wasm-deopt	bool	--wasm-deopt	enable deopts in optimized wasm functions
+wasm-deopts-per-function-limit	size_t	--wasm-deopts-per-function-limit=10	limit of wasm deopts for a single function after which no further deopt points are emitted in Turbofan
+wasm-assume-ref-cast-succeeds	bool	--no-wasm-assume-ref-cast-succeeds	assume ref.cast always succeeds and skip the related type check (test-only / unsafe
+wasm-ref-cast-nop	bool	--no-wasm-ref-cast-nop	enable unsafe ref.cast_nop instruction (test-only / unsafe
+wasm-skip-null-checks	bool	--no-wasm-skip-null-checks	skip null checks for call.ref and array and struct operations (test-only / unsafe
+wasm-skip-bounds-checks	bool	--no-wasm-skip-bounds-checks	skip array bounds checks (test-only / unsafe
+wasm-js-interop	bool	--no-wasm-js-interop	enable JS Interop part of Custom Descriptors proposal (experimental
+wasm-custom-descriptors-permitted	bool	--wasm-custom-descriptors-permitted	Emergency off-switch for Custom Descriptors Origin Trial
+wasm-merged-descriptors	bool	--no-wasm-merged-descriptors	merge Custom Descriptor into v8::internal::Map (experimental
+wasm-opt	bool	--wasm-opt	enable optimization when compiling Wasm functions with Turbofan
+wasm-bounds-checks	bool	--wasm-bounds-checks	enable bounds checks (disable for performance testing only
+wasm-stack-checks	bool	--wasm-stack-checks	enable stack checks (disable for performance testing only
+wasm-enforce-bounds-checks	bool	--no-wasm-enforce-bounds-checks	enforce explicit bounds check even if the trap handler is available
+wasm-partial-oob-writes-are-noops	bool	--wasm-partial-oob-writes-are-noops	assume partially out-of-bounds writes are no-ops and can use the trap handler. Note that explicitly enabling this flag (if not enabled by default) can affect the spec-compliance of V8.
+wasm-math-intrinsics	bool	--wasm-math-intrinsics	intrinsify some Math imports into wasm
+wasm-inlining	bool	--wasm-inlining	enable inlining of Wasm functions into Wasm functions
+wasm-inlining-budget	size_t	--wasm-inlining-budget=5000	maximum graph size (in TF nodes) that allows inlining more
+wasm-inlining-max-size	size_t	--wasm-inlining-max-size=500	maximum function size (in wire bytes) that may be inlined
+wasm-inlining-factor	size_t	--wasm-inlining-factor=3	maximum multiple graph size (in TF nodes) in comparison to initial size
+wasm-inlining-min-budget	size_t	--wasm-inlining-min-budget=50	minimum graph size budget (in TF nodes) for which the wasm_inlinining_factor does not apply
+wasm-inlining-ignore-call-counts	bool	--no-wasm-inlining-ignore-call-counts	Ignore call counts when considering inlining candidates. The flag is supposed to be used for fuzzing
+trace-wasm-inlining	bool	--no-trace-wasm-inlining	trace wasm inlining (developer-only
+trace-wasm-typer	bool	--no-trace-wasm-typer	trace wasm typer (developer-only
+trace-wasm-simd-shuffle	bool	--no-trace-wasm-simd-shuffle	trace wasm simd shuffle (developer-only
+wasm-inlining-call-indirect	bool	--wasm-inlining-call-indirect	enable speculative inlining of Wasm indirect calls
+wasm-bulkmem-inlining	bool	--wasm-bulkmem-inlining	enable inline code generation for small bulk memory operations
+wasm-loop-unrolling	bool	--wasm-loop-unrolling	enable loop unrolling for wasm functions
+wasm-random-rescheduling	bool	--no-wasm-random-rescheduling	enable Turbofan's random rescheduling phase for wasm functions (experimental
+wasm-loop-peeling	bool	--wasm-loop-peeling	enable loop peeling for wasm functions
+wasm-loop-peeling-max-size	size_t	--wasm-loop-peeling-max-size=1000	maximum size for peeling
+trace-wasm-loop-peeling	bool	--no-trace-wasm-loop-peeling	trace wasm loop peeling (developer-only
+wasm-fuzzer-gen-test	bool	--no-wasm-fuzzer-gen-test	generate a test case when running a wasm fuzzer
+print-wasm-code	bool	--no-print-wasm-code	print WebAssembly code (developer-only
+print-wasm-code-function-index	int	--print-wasm-code-function-index=-1	print WebAssembly code for function at index
+print-wasm-stub-code	bool	--no-print-wasm-stub-code	print WebAssembly stub code (developer-only
+wasm-lazy-compilation	bool	--wasm-lazy-compilation	enable lazy compilation for all wasm modules
+trace-wasm-lazy-compilation	bool	--no-trace-wasm-lazy-compilation	trace lazy compilation of wasm functions
+wasm-code-gc	bool	--wasm-code-gc	enable garbage collection of wasm code
+trace-wasm-code-gc	bool	--no-trace-wasm-code-gc	trace garbage collection of wasm code (developer-only
+stress-wasm-code-gc	bool	--no-stress-wasm-code-gc	stress test garbage collection of wasm code
+wasm-max-initial-code-space-reservation	int	--wasm-max-initial-code-space-reservation=0	maximum size of the initial wasm code space reservation (in MB
+stress-wasm-memory-moving	bool	--no-stress-wasm-memory-moving	always move non-shared bounds-checked Wasm memory on grow
+flush-liftoff-code	bool	--flush-liftoff-code	enable flushing Liftoff code on memory pressure signal
+stress-branch-hinting	bool	--no-stress-branch-hinting	stress branch hinting by generating a random hint for each branch instruction
+wasm-max-module-size	size_t	--wasm-max-module-size=1073741824	maximum allowed size of wasm modules
+wasm-disassembly-max-mb	size_t	--wasm-disassembly-max-mb=1000	maximum size of produced disassembly (in MB, approximate
+wasm-capi-thread-pool-size	int	--wasm-capi-thread-pool-size=0	size of the thread pool used by the wasm C API, with 0 meaning the maximum number of threads
+trace-wasm	bool	--no-trace-wasm	trace wasm function calls (developer-only
+trace-wasm-instances	bool	--no-trace-wasm-instances	trace creation and collection of wasm instances
+trace-wasm-revectorize	bool	--no-trace-wasm-revectorize	trace wasm revectorize (developer-only
+wasm-memory64-trap-handling	bool	--wasm-memory64-trap-handling	Use trap handling for Wasm memory64 bounds checks
+wasm-jitless	bool	--no-wasm-jitless	execute all Wasm code in the Wasm interpreter
+wasm-allow-mixed-eh-for-testing	bool	--no-wasm-allow-mixed-eh-for-testing	Allow mixed legacy and new exception handling instructions in the same wasm module
+wasm-code-coverage	bool	--no-wasm-code-coverage	enable Wasm code coverage
+trace-wasm-compilation-hints	bool	--no-trace-wasm-compilation-hints	trace compilation hints parsing and usage (developer-only
+wasm-generate-compilation-hints	bool	--no-wasm-generate-compilation-hints	enable emitting compilation-hints sections for Wasm to a file (test-only / unsafe
+trace-wasm-generate-compilation-hints	bool	--no-trace-wasm-generate-compilation-hints	enable tracing wasm compilation hints generation (test-only / unsafe
+stress-sampling-allocation-profiler	int	--stress-sampling-allocation-profiler=0	Enables sampling allocation profiler with X as a sample interval
+lazy-new-space-shrinking	bool	--no-lazy-new-space-shrinking	Enables the lazy new space shrinking strategy
+min-semi-space-size	size_t	--min-semi-space-size=0	min size of a semi-space (in MBytes), the new space consists of two semi-spaces
+max-semi-space-size	size_t	--max-semi-space-size=0	max size of a semi-space (in MBytes), the new space consists of two semi-spaces
+semi-space-growth-factor	int	--semi-space-growth-factor=2	factor by which to grow the new space
+max-old-space-size	size_t	--max-old-space-size=0	max size of the old space (in Mbytes
+max-heap-size	size_t	--max-heap-size=0	max size of the heap (in Mbytes) both max_semi_space_size and max_old_space_size take precedence. All three flags cannot be specified at the same time.
+initial-heap-size	size_t	--initial-heap-size=0	initial size of the heap (in Mbytes
+initial-old-space-size	size_t	--initial-old-space-size=0	initial old space size (in Mbytes
+preconfigured-old-space-size	size_t	--preconfigured-old-space-size=32	preconfigured old space size (in Mbytes
+gc-global	bool	--no-gc-global	always perform global GCs
+random-gc-interval	int	--random-gc-interval=0	Collect garbage after random(0, X) V8 allocations. It overrides gc_interval.
+gc-interval	int	--gc-interval=-1	garbage collect after <n> allocations
+cppgc-random-gc-interval	int	--cppgc-random-gc-interval=0	Collect garbage after random(0, X) cppgc allocations.
+retain-maps-for-n-gc	int	--retain-maps-for-n-gc=2	keeps maps alive for <n> old space garbage collections
+trace-gc	bool	--no-trace-gc	print one trace line following each garbage collection (developer-only
+trace-gc-nvp	bool	--no-trace-gc-nvp	print one detailed trace line in name=value format after each garbage collection (developer-only
+trace-gc-ignore-scavenger	bool	--no-trace-gc-ignore-scavenger	do not print trace line after scavenger collection (developer-only
+trace-memory-reducer	bool	--no-trace-memory-reducer	print memory reducer behavior (developer-only
+trace-gc-verbose	bool	--no-trace-gc-verbose	print more details following each garbage collection (developer-only
+trace-gc-freelists	bool	--no-trace-gc-freelists	prints details of each freelist before and after each major garbage collection (developer-only
+trace-gc-freelists-verbose	bool	--no-trace-gc-freelists-verbose	prints details of freelists of each page before and after each major garbage collection (developer-only
+trace-gc-heap-layout	bool	--no-trace-gc-heap-layout	print layout of pages in heap before and after gc (developer-only
+trace-gc-heap-layout-ignore-minor-gc	bool	--trace-gc-heap-layout-ignore-minor-gc	do not print trace line before and after minor-gc
+trace-evacuation-candidates	bool	--no-trace-evacuation-candidates	Show statistics about the pages evacuation by the compaction (developer-only
+trace-pending-allocations	bool	--no-trace-pending-allocations	trace calls to Heap::IsAllocationPending that return true (developer-only
+trace-allocation-stack-interval	int	--trace-allocation-stack-interval=-1	print stack trace after <n> free-list allocations
+trace-duplicate-threshold-kb	int	--trace-duplicate-threshold-kb=0	print duplicate objects in the heap if their size is more than given threshold
+trace-fragmentation	bool	--no-trace-fragmentation	report fragmentation for old space (developer-only
+trace-fragmentation-verbose	bool	--no-trace-fragmentation-verbose	report fragmentation for old space (detailed) (developer-only
+minor-ms-trace-fragmentation	bool	--no-minor-ms-trace-fragmentation	trace fragmentation after marking (developer-only
+trace-evacuation	bool	--no-trace-evacuation	report evacuation statistics (developer-only
+trace-mutator-utilization	bool	--no-trace-mutator-utilization	print mutator utilization, allocation speed, gc speed (developer-only
+incremental-marking	bool	--incremental-marking	use incremental marking
+incremental-marking-task	bool	--incremental-marking-task	use tasks for incremental marking
+incremental-marking-soft-trigger	int	--incremental-marking-soft-trigger=0	threshold for starting incremental marking via a task in percent of available space: limit - size
+incremental-marking-hard-trigger	int	--incremental-marking-hard-trigger=0	threshold for starting incremental marking immediately in percent of available space: limit - size
+incremental-marking-unified-schedule	bool	--no-incremental-marking-unified-schedule	Use a single schedule for determining a marking schedule between JS and C++ objects.
+trace-unmapper	bool	--no-trace-unmapper	Trace the unmapping (developer-only
+parallel-scavenge	bool	--parallel-scavenge	parallel scavenge
+minor-gc-task	bool	--minor-gc-task	schedule minor GC tasks
+minor-gc-task-trigger	uint	--minor-gc-task-trigger=80	minor GC task trigger in percent of the current heap limit
+minor-gc-task-with-lower-priority	bool	--minor-gc-task-with-lower-priority	schedules the minor GC task with kUserVisible priority.
+trace-parallel-scavenge	bool	--no-trace-parallel-scavenge	trace parallel scavenge (developer-only
+cppgc-young-generation	bool	--no-cppgc-young-generation	run young generation garbage collections in Oilpan (experimental
+optimize-gc-for-battery	bool	--no-optimize-gc-for-battery	optimize GC for battery
+concurrent-marking	bool	--concurrent-marking	use concurrent marking
+concurrent-marking-max-worker-num	uint	--concurrent-marking-max-worker-num=7	max worker number of concurrent marking, 0 for NumberOfWorkerThreads
+concurrent-array-buffer-sweeping	bool	--concurrent-array-buffer-sweeping	concurrently sweep array buffers
+stress-concurrent-allocation	bool	--no-stress-concurrent-allocation	start background threads that allocate memory
+parallel-marking	bool	--parallel-marking	use parallel marking in atomic pause
+ephemeron-fixpoint-iterations	int	--ephemeron-fixpoint-iterations=10	number of fixpoint iterations it takes to switch to linear ephemeron algorithm
+trace-concurrent-marking	bool	--no-trace-concurrent-marking	trace concurrent marking (developer-only
+concurrent-sweeping	bool	--concurrent-sweeping	use concurrent sweeping
+parallel-compaction	bool	--parallel-compaction	use parallel compaction
+parallel-pointer-update	bool	--parallel-pointer-update	use parallel pointer update during compaction
+parallel-gc-clearing	bool	--parallel-gc-clearing	use parallel threads to clear weak refs in the atomic pause.
+detect-ineffective-gcs-near-heap-limit	bool	--detect-ineffective-gcs-near-heap-limit	trigger out-of-memory failure to avoid GC storm near heap limit
+enforce-global-heap-limit	bool	--no-enforce-global-heap-limit	Enforce global size by causing an out-of-memory failure above heap limit
+maximum-global-heap-limit-factor	int	--maximum-global-heap-limit-factor=8	Ratio from v8 to global maximum heap size
+ineffective-gc-size-threshold	float	--ineffective-gc-size-threshold=0.95	Threshold on heap size to trigger out-of-memory failure near heap limit.
+ineffective-gc-mutator-utilization-threshold	float	--ineffective-gc-mutator-utilization-threshold=0.4	Threshold on mutator utilization to trigger out-of-memory failure near heap limit.
+trace-incremental-marking	bool	--no-trace-incremental-marking	trace progress of the incremental marking (developer-only
+print-gc-clearing-dependency-graph	bool	--no-print-gc-clearing-dependency-graph	print clearing dependency graph in dot format (developer-only
+trace-stress-marking	bool	--no-trace-stress-marking	trace stress marking progress (developer-only
+trace-stress-scavenge	bool	--no-trace-stress-scavenge	trace stress scavenge progress (developer-only
+track-gc-object-stats	bool	--no-track-gc-object-stats	track object counts and memory usage (developer-only
+trace-gc-object-stats	bool	--no-trace-gc-object-stats	trace object counts and memory usage (developer-only
+trace-zone-stats	bool	--no-trace-zone-stats	trace zone memory usage (developer-only
+zone-stats-tolerance	size_t	--zone-stats-tolerance=1048576	report a tick only when allocated zone memory changes by this amount
+trace-zone-type-stats	bool	--no-trace-zone-type-stats	trace per-type zone memory usage (developer-only
+trace-backing-store	bool	--no-trace-backing-store	trace backing store events
+gc-stats	int	--gc-stats=0	Used by tracing internally to enable gc statistics
+trace-gc-object-stats-all-objects	bool	--no-trace-gc-object-stats-all-objects	trace all objects on each gc (warning: large output) (developer-only
+track-detached-contexts	bool	--track-detached-contexts	track native contexts that are expected to be garbage collected
+trace-detached-contexts	bool	--no-trace-detached-contexts	trace native contexts that are expected to be garbage collected (developer-only
+verify-heap	bool	--no-verify-heap	verify heap pointers before and after GC
+verify-write-barriers	bool	--no-verify-write-barriers	verify skipped write barriers
+safepoint-bump-qos-class	bool	--safepoint-bump-qos-class	Bump priority for running threads to reach safepoint
+move-object-start	bool	--move-object-start	enable moving of object starts
+memory-reducer	bool	--memory-reducer	use memory reducer
+memory-reducer-for-small-heaps	bool	--memory-reducer-for-small-heaps	use memory reducer for small heaps
+memory-reducer-gc-count	int	--memory-reducer-gc-count=2	Maximum number of memory reducer GCs scheduled
+memory-reducer-delay-ms	int	--memory-reducer-delay-ms=8000	Delay before memory reducer start
+gc-memory-reducer-start-delay-ms	int	--gc-memory-reducer-start-delay-ms=30000	Delay before memory reducer start
+external-memory-max-growing-factor	float	--external-memory-max-growing-factor=1.1	This is the upper bound for growing factor imposed on external memory.
+external-memory-max-reasonable-size	int	--external-memory-max-reasonable-size=32	Max external memory value (in GB) checked for a reasonable size, 0 to disable the check.
+sqrt-allocation-limits	bool	--no-sqrt-allocation-limits	Old generation and global heap limit growth scale based on the sqrt of estimated GC cost.
+sqrt-allocation-limits-factor	int	--sqrt-allocation-limits-factor=80	When the sqrt heap limit is enabled, multiplier on the heap growth.
+sqrt-allocation-limits-slow-factor	int	--sqrt-allocation-limits-slow-factor=80	When the sqrt heap limit is enabled, multiplier on the heap growth for HeapGrowingMode::kSlow.
+sqrt-allocation-limits-minimal-factor	int	--sqrt-allocation-limits-minimal-factor=20	When the sqrt heap limit is enabled, multiplier on the heap growth for HeapGrowingMode::kMinimal.
+sqrt-allocation-limits-min-growing-factor	float	--sqrt-allocation-limits-min-growing-factor=1.1	This is the lower bound for growing factor when using sqrt heap limit.
+sqrt-allocation-limits-max-growing-factor	float	--sqrt-allocation-limits-max-growing-factor=4	This is the upper bound for growing factor when using sqrt heap limit.
+gc-speed-uses-counters	bool	--no-gc-speed-uses-counters	Old gen GC speed is computed directly from gc tracer counters.
+heap-growing-percent	int	--heap-growing-percent=0	specifies heap growing factor as (1 + heap_growing_percent/100
+v8-os-page-size	int	--v8-os-page-size=0	override OS page size (in KBytes
+allocation-buffer-parking	bool	--allocation-buffer-parking	allocation buffer parking
+compact	bool	--compact	Perform compaction on full GCs based on V8's default heuristics
+compact-code-space	bool	--compact-code-space	Perform code space compaction on full collections.
+compact-on-every-full-gc	bool	--no-compact-on-every-full-gc	Perform compaction on every full GC
+compaction-on-regular-gcs	bool	--compaction-on-regular-gcs	Perform compaction on regular GCs
+compact-with-stack	bool	--compact-with-stack	Perform compaction when finalizing a full GC with stack
+compaction-max-evacuated-bytes-mb	int	--compaction-max-evacuated-bytes-mb=4	Max evacuated bytes during compaction
+compaction-max-evacuated-bytes-mb-for-reduce-memory	int	--compaction-max-evacuated-bytes-mb-for-reduce-memory=12	Max evacuated bytes during compaction for reduce memory GCs
+compaction-max-evacuated-bytes-mb-for-optimize-memory	int	--compaction-max-evacuated-bytes-mb-for-optimize-memory=6	Max evacuated bytes during compaction for GCs when ShouldOptimizeForMemoryUsage() = true
+compaction-target-fragmentation-percent-for-reduce-memory	int	--compaction-target-fragmentation-percent-for-reduce-memory=20	Target fragmentation % during compaction for reduce memory GCs
+compaction-target-fragmentation-percent-for-optimize-memory	int	--compaction-target-fragmentation-percent-for-optimize-memory=20	Target fragmentation % during compaction for GCs when ShouldOptimizeForMemoryUsage() = true
+shortcut-strings-with-stack	bool	--shortcut-strings-with-stack	Shortcut Strings during GC with stack
+stress-compaction	bool	--no-stress-compaction	Stress GC compaction to flush out bugs with moving objects
+resize-large-object	bool	--resize-large-object	Support resizing of large objects
+stress-compaction-random	bool	--no-stress-compaction-random	Stress GC compaction by selecting random percent of pages as evacuation candidates. Overrides stress_compaction.
+stress-descriptor-array-trimming	bool	--no-stress-descriptor-array-trimming	Stress descriptor array trimming on every stackless GC.
+flush-baseline-code	bool	--no-flush-baseline-code	flush of baseline code when it has not been executed recently
+flush-bytecode	bool	--flush-bytecode	flush of bytecode when it has not been executed recently
+bytecode-old-time	int	--bytecode-old-time=180	number of seconds before we flush code
+stress-flush-code	bool	--no-stress-flush-code	stress code flushing
+trace-flush-code	bool	--no-trace-flush-code	trace bytecode flushing (developer-only
+use-marking-progress-bar	bool	--use-marking-progress-bar	Use a progress bar to scan large objects in increments when incremental marking is active.
+fixed-margin-for-input-handling	int	--fixed-margin-for-input-handling=32	how much we are allowed to overshoot the heap limit by during input mode, in MiB.
+optimize-for-input-handling	bool	--optimize-for-input-handling	whether to use input hints to optimize for responsiveness.
+stress-per-context-marking-worklist	bool	--no-stress-per-context-marking-worklist	Use per-context worklist for marking
+stress-incremental-marking	bool	--no-stress-incremental-marking	force incremental marking for small heaps and run it more often
+memory-pool	bool	--memory-pool	Pool memory globally before returning it to the operating system
+memory-pool-share-memory-on-teardown	bool	--memory-pool-share-memory-on-teardown	Share memory on Isolate teardown using other Isolate's task runners
+memory-pool-release-on-malloc-failures	bool	--no-memory-pool-release-on-malloc-failures	discard the memory pool on malloc retries
+memory-pool-timeout	size_t	--memory-pool-timeout=8	Release pooled pages after X seconds.
+large-page-pool	bool	--large-page-pool	Add large pages to the page pool
+max-large-page-pool-size	size_t	--max-large-page-pool-size=32	Maximum size of pooled large pages in MB.
+managed-zone-memory	bool	--no-managed-zone-memory	Manage zone memory in V8 instead of using malloc().
+managed-zone-memory-for-isolate-independent-memory	bool	--no-managed-zone-memory-for-isolate-independent-memory	Pool zone memory for isolate independent memory (nullptr-isolate) (e.g. Wasm).
+fuzzer-gc-analysis	bool	--no-fuzzer-gc-analysis	prints number of allocations and enables analysis mode for gc fuzz testing, e.g. --stress-marking, --stress-scavenge
+stress-marking	int	--stress-marking=0	force marking at random points between 0 and X (inclusive) percent of the regular marking start limit
+stress-scavenge	int	--stress-scavenge=0	force scavenge at random points between 0 and X (inclusive) percent of the new space capacity
+reclaim-unmodified-wrappers	bool	--reclaim-unmodified-wrappers	reclaim otherwise unreachable unmodified wrapper objects when possible
+parallel-reclaim-unmodified-wrappers	bool	--parallel-reclaim-unmodified-wrappers	reclaim wrapper objects in parallel
+concurrent-marking-high-priority-threads	bool	--no-concurrent-marking-high-priority-threads	use high priority threads for concurrent Marking
+disable-abortjs	bool	--no-disable-abortjs	disables AbortJS runtime function
+randomize-all-allocations	bool	--no-randomize-all-allocations	randomize virtual memory reservations by ignoring any hints passed when allocating pages
+manual-evacuation-candidates-selection	bool	--no-manual-evacuation-candidates-selection	Test mode only flag. It allows an unit test to select evacuation candidates pages (requires --stress_compaction).
+clear-free-memory	bool	--no-clear-free-memory	initialize free memory with 0
+idle-gc-on-context-disposal	bool	--idle-gc-on-context-disposal	idle gc on context disposal
+trace-context-disposal	bool	--no-trace-context-disposal	trace context disposal (developer-only
+cppheap-incremental-marking	bool	--no-cppheap-incremental-marking	use incremental marking for CppHeap
+cppheap-concurrent-marking	bool	--no-cppheap-concurrent-marking	use concurrent marking for CppHeap
+memory-balancer	bool	--no-memory-balancer	use membalancer, a new heap limit balancing algorithm
+memory-balancer-c-value	float	--memory-balancer-c-value=3e-10	c value for membalancer. A special constant to balance between memory and space tradeoff. The smaller the more memory it uses.
+trace-memory-balancer	bool	--no-trace-memory-balancer	print memory balancer behavior. (developer-only
+late-heap-limit-check	bool	--late-heap-limit-check	skips heap limit check for early GCs on allocation failure.
+enforce-x64-16byte-alignment	bool	--no-enforce-x64-16byte-alignment	enforce 16-byte stack alignment on x64 platforms
+enable-sse3	bool	--enable-sse3	enable use of SSE3 instructions if available
+enable-ssse3	bool	--enable-ssse3	enable use of SSSE3 instructions if available
+enable-sse4-1	bool	--enable-sse4-1	enable use of SSE4.1 instructions if available
+enable-sse4-2	bool	--enable-sse4-2	enable use of SSE4.2 instructions if available
+enable-sahf	bool	--enable-sahf	enable use of SAHF instruction if available (X64 only
+enable-avx	bool	--enable-avx	enable use of AVX instructions if available
+enable-avx2	bool	--enable-avx2	enable use of AVX2 instructions if available
+enable-avx-vnni	bool	--enable-avx-vnni	enable use of AVX-VNNI instructions if available
+enable-avx-vnni-int8	bool	--enable-avx-vnni-int8	enable use of AVX-VNNI-INT8 instructions if available
+enable-fma3	bool	--enable-fma3	enable use of FMA3 instructions if available
+enable-f16c	bool	--enable-f16c	enable use of F16C instructions if available
+enable-bmi1	bool	--enable-bmi1	enable use of BMI1 instructions if available
+enable-bmi2	bool	--enable-bmi2	enable use of BMI2 instructions if available
+enable-lzcnt	bool	--enable-lzcnt	enable use of LZCNT instruction if available
+enable-popcnt	bool	--enable-popcnt	enable use of POPCNT instruction if available
+arm-arch	string	--arm-arch="armv8"	generate instructions for the selected ARM architecture if available: armv6, armv7, armv7+sudiv or armv8
+force-long-branches	bool	--no-force-long-branches	force all emitted branches to be in long mode (MIPS/PPC only
+mcpu	string	--mcpu="auto"	enable optimization for specific cpu
+partial-constant-pool	bool	--partial-constant-pool	enable use of partial constant pools (x64 only
+sim-arm64-optional-features	string	--sim-arm64-optional-features="none"	enable optional features on the simulator for testing: none or all
+sim-arm64-tbi	bool	--sim-arm64-tbi	simulate arm64 Top Byte Ignore (TBI) for data accesses
+intel-jcc-erratum-mitigation	bool	--intel-jcc-erratum-mitigation	enable mitigation for Intel JCC erratum on affected CPUs
+enable-source-at-csa-bind	bool	--no-enable-source-at-csa-bind	Include source information in the binary at CSA bind locations.
+enable-armv7	maybe_bool	--enable-armv7=unset	deprecated (use --arm_arch instead
+enable-vfp3	maybe_bool	--enable-vfp3=unset	deprecated (use --arm_arch instead
+enable-32dregs	maybe_bool	--enable-32dregs=unset	deprecated (use --arm_arch instead
+enable-neon	maybe_bool	--enable-neon=unset	deprecated (use --arm_arch instead
+enable-sudiv	maybe_bool	--enable-sudiv=unset	deprecated (use --arm_arch instead
+enable-armv8	maybe_bool	--enable-armv8=unset	deprecated (use --arm_arch instead
+enable-regexp-unaligned-accesses	bool	--enable-regexp-unaligned-accesses	enable unaligned accesses for the regexp engine
+script-streaming	bool	--script-streaming	enable parsing on background
+stress-background-compile	bool	--no-stress-background-compile	stress test parsing on background
+concurrent-cache-deserialization	bool	--concurrent-cache-deserialization	enable deserializing code caches on background
+merge-background-deserialized-script-with-compilation-cache	bool	--merge-background-deserialized-script-with-compilation-cache	After deserializing code cache data on a background thread, merge it into an existing Script if one is found in the Isolate compilation cache
+verify-code-merge	bool	--no-verify-code-merge	Verify scope infos after merge
+expose-gc	bool	--no-expose-gc	expose gc extension
+expose-gc-as	string	--expose-gc-as=""	expose gc extension under the specified name
+expose-externalize-string	bool	--no-expose-externalize-string	expose externalize string extension
+expose-statistics	bool	--no-expose-statistics	expose statistics extension
+expose-trigger-failure	bool	--no-expose-trigger-failure	expose trigger-failure extension
+stack-trace-limit	int	--stack-trace-limit=10	number of stack frames to capture
+builtins-in-stack-traces	bool	--no-builtins-in-stack-traces	show built-in functions in stack traces
+experimental-stack-trace-frames	bool	--no-experimental-stack-trace-frames	enable experimental frames (API/Builtins) and stack trace layout
+disallow-code-generation-from-strings	bool	--no-disallow-code-generation-from-strings	disallow eval and friends
+expose-async-hooks	bool	--no-expose-async-hooks	expose async_hooks object
+expose-cputracemark-as	string	--expose-cputracemark-as=""	expose cputracemark extension under the specified name
+experimental-report-exceptions-from-callbacks	bool	--experimental-report-exceptions-from-callbacks	Notify Api callback about exceptions thrown in Api callbacks
+allow-unsafe-function-constructor	bool	--no-allow-unsafe-function-constructor	allow invoking the function constructor without security checks
+force-slow-path	bool	--no-force-slow-path	always take the slow path for builtins
+test-small-max-function-context-stub-size	bool	--no-test-small-max-function-context-stub-size	enable testing the function context size overflow path by making the maximum size smaller
+fast-api-indexof	bool	--no-fast-api-indexof	enable using indexOf Api callbacks
+fast-api-iterable-to-list	bool	--no-fast-api-iterable-to-list	enable fast path for IterableToList for indexed interceptors
+inline-new	bool	--inline-new	use fast inline allocation
+switch-table-spread-threshold	int	--switch-table-spread-threshold=3	allow the jump table used for switch statements to span a range of integers roughly equal to this number times the number of clauses in the switch
+switch-table-min-cases	int	--switch-table-min-cases=6	the number of Smi integer cases present in the switch statement before using the jump table optimization
+stress-lazy-compilation	uint	--stress-lazy-compilation=0	stress lazy compilation by simulating stack overflow during unoptimized bytecode generation with 1/n-th probability, do nothing on 0
+trace	bool	--no-trace	trace javascript function calls
+lazy	bool	--lazy	use lazy compilation
+lazy-eval	bool	--lazy-eval	use lazy compilation during eval
+lazy-streaming	bool	--lazy-streaming	use lazy compilation during streaming compilation
+max-lazy	bool	--no-max-lazy	ignore eager compilation hints
+compile-hints-magic	bool	--no-compile-hints-magic	enable magic compile hints comments
+trace-opt	bool	--no-trace-opt	trace optimized compilation (developer-only
+trace-opt-status	bool	--no-trace-opt-status	trace the optimization status of functions during tiering events (developer-only
+trace-opt-verbose	bool	--no-trace-opt-verbose	extra verbose optimized compilation tracing (developer-only
+trace-opt-stats	bool	--no-trace-opt-stats	trace optimized compilation statistics (developer-only
+trace-deopt	bool	--no-trace-deopt	trace deoptimization (developer-only
+log-deopt	bool	--no-log-deopt	log deoptimization (developer-only
+trace-deopt-verbose	bool	--no-trace-deopt-verbose	extra verbose deoptimization tracing (developer-only
+trace-file-names	bool	--no-trace-file-names	include file names in trace-opt/trace-deopt output (developer-only
+always-osr	bool	--no-always-osr	always try to OSR functions
+trace-serializer	bool	--no-trace-serializer	print code serializer trace (developer-only
+compilation-cache	bool	--compilation-cache	enable compilation cache
+cache-prototype-transitions	bool	--cache-prototype-transitions	cache prototype transitions
+lazy-compile-dispatcher	bool	--no-lazy-compile-dispatcher	enable compiler dispatcher (experimental
+lazy-compile-dispatcher-max-threads	uint	--lazy-compile-dispatcher-max-threads=0	max threads for compiler dispatcher (0 for unbounded
+trace-compiler-dispatcher	bool	--no-trace-compiler-dispatcher	trace compiler dispatcher activity (developer-only
+parallel-compile-tasks-for-eager-toplevel	bool	--no-parallel-compile-tasks-for-eager-toplevel	spawn parallel compile tasks for eagerly compiled, top-level functions (experimental
+parallel-compile-tasks-for-lazy	bool	--no-parallel-compile-tasks-for-lazy	spawn parallel compile tasks for all lazily compiled functions (experimental
+cpu-profiler-sampling-interval	uint	--cpu-profiler-sampling-interval=1000	CPU profiler sampling interval in microseconds
+simulator-debugger	bool	--no-simulator-debugger	Start a debugger when a simulator hits a breakpoint
+trace-side-effect-free-debug-evaluate	bool	--no-trace-side-effect-free-debug-evaluate	print debug messages for side-effect-free debug-evaluate for testing
+hard-abort	bool	--hard-abort	abort by crashing
+log-colour	bool	--log-colour	When logging, try to use coloured output.
+expose-inspector-scripts	bool	--no-expose-inspector-scripts	expose injected-script-source.js for debugging
+stack-size	int	--stack-size=984	default size of stack region v8 is allowed to use (in kBytes
+max-stack-trace-source-length	int	--max-stack-trace-source-length=300	maximum length of function source code printed in a stack trace.
+clear-exceptions-on-js-entry	bool	--no-clear-exceptions-on-js-entry	clear exceptions when entering JavaScript
+use-original-message-for-stack-trace	bool	--use-original-message-for-stack-trace	use the message with which the Error constructor was called rather than the value of the "message" property for Error.stack
+histogram-interval	int	--histogram-interval=600000	time interval in ms for aggregating memory histograms
+heap-profiler-trace-objects	bool	--no-heap-profiler-trace-objects	Dump heap object allocations/movements/size_updates
+heap-profiler-use-embedder-graph	bool	--heap-profiler-use-embedder-graph	Use the new EmbedderGraph API to get embedder nodes
+heap-snapshot-on-oom	bool	--no-heap-snapshot-on-oom	Write a heap snapshot to disk on last-resort GCs
+heap-snapshot-path	string	--heap-snapshot-path=""	Directory to write heap snapshots to. (If not set, the snapshot is written to the current working directory.
+heap-snapshot-on-gc	int	--heap-snapshot-on-gc=-1	Write a heap snapshot to disk on a certain GC invocation. 0 results in taking a snapshot on every invocation.
+heap-snapshot-string-limit	uint	--heap-snapshot-string-limit=1024	truncate strings to this length in the heap snapshot
+profile-heap-snapshot	bool	--no-profile-heap-snapshot	dump time spent on heap snapshot
+sampling-heap-profiler-suppress-randomness	bool	--no-sampling-heap-profiler-suppress-randomness	Use constant sample intervals to eliminate test flakiness
+log-ic	bool	--no-log-ic	Log inline cache state transitions for tools/ic-processor
+fast-map-update	bool	--no-fast-map-update	enable fast map update by caching the migration target
+max-valid-polymorphic-map-count	int	--max-valid-polymorphic-map-count=4	maximum number of valid maps to track in POLYMORPHIC state
+clone-object-sidestep-transitions	bool	--clone-object-sidestep-transitions	support sidestep transitions for dependency tracking object clone maps
+fast-properties-soft-limit	int	--fast-properties-soft-limit=12	limits the number of properties that can be added to an object using keyed store before transitioning to dictionary mode
+native-code-counters	bool	--no-native-code-counters	generate extra code for manipulating stats counters
+super-ic	bool	--super-ic	use an IC for super property loads
+mega-dom-ic	bool	--no-mega-dom-ic	use MegaDOM IC state for API objects (experimental
+homomorphic-ic-count	uint	--homomorphic-ic-count=8	local cache size in homomorphic ICs
+trace-prototype-users	bool	--no-trace-prototype-users	Trace updates to prototype user tracking (developer-only
+trace-for-in-enumerate	bool	--no-trace-for-in-enumerate	Trace for-in enumerate slow-paths (developer-only
+log-maps	bool	--no-log-maps	Log map creation
+log-maps-details	bool	--log-maps-details	Also log map details
+allow-natives-syntax	bool	--no-allow-natives-syntax	allow natives syntax
+allow-natives-for-differential-fuzzing	bool	--no-allow-natives-for-differential-fuzzing	allow only natives explicitly allowlisted for differential fuzzers
+parse-only	bool	--no-parse-only	only parse the sources
+async-stack-traces	bool	--async-stack-traces	include async stack traces in Error.stack
+stack-trace-on-illegal	bool	--no-stack-trace-on-illegal	print stack trace when an illegal exception is thrown
+abort-on-uncaught-exception	bool	--no-abort-on-uncaught-exception	abort program (dump core) when an uncaught exception is thrown
+correctness-fuzzer-suppressions	bool	--no-correctness-fuzzer-suppressions	Suppress certain unspecified behaviors to ease correctness fuzzing: Abort program when the stack overflows or a string exceeds maximum length (as opposed to throwing RangeError). Use a fixed suppression string for error messages.
+rehash-snapshot	bool	--rehash-snapshot	rehash strings from the snapshot to override the baked-in seed
+hash-seed	uint64	--hash-seed=0	Fixed seed to use to hash property keys (0 means random)(with snapshots this option cannot override the baked-in seed
+random-seed	int	--random-seed=0	Default seed for initializing random generator (0, the default, means to use system random).
+fuzzer-random-seed	int	--fuzzer-random-seed=0	Default seed for initializing fuzzer random generator (0, the default, means to use v8's random number generator seed).
+trace-rail	bool	--no-trace-rail	trace RAIL mode (developer-only
+print-all-exceptions	bool	--no-print-all-exceptions	print exception object and stack trace on each thrown exception (developer-only
+adjust-os-scheduling-parameters	bool	--adjust-os-scheduling-parameters	adjust OS specific scheduling params for the isolate
+experimental-flush-embedded-blob-icache	bool	--experimental-flush-embedded-blob-icache	Used in an experiment to evaluate icache flushing on certain CPUs
+short-builtin-calls	bool	--short-builtin-calls	Put embedded builtins code into the code range for shorter builtin calls/jumps if system has >=4GB memory
+trace-code-range-allocation	bool	--no-trace-code-range-allocation	Trace code range allocation process. (developer-only
+better-code-range-allocation	bool	--better-code-range-allocation	This mode tries harder to allocate code range near .text section. Works only for configurations with external code space and shared pointer compression cage.
+abort-on-far-code-range	bool	--no-abort-on-far-code-range	Abort if code range is allocated further away than 4GB from the.text section
+runtime-call-stats	bool	--no-runtime-call-stats	report runtime call counts and times
+rcs	bool	--no-rcs	report runtime call counts and times
+rcs-cpu-time	bool	--no-rcs-cpu-time	report runtime times in cpu time (the default is wall time
+verify-snapshot-checksum	bool	--no-verify-snapshot-checksum	Verify snapshot checksums when deserializing snapshots. Enable checksum creation and verification for code caches. Enabled by default in debug builds and once per process for Android.
+profile-deserialization	bool	--no-profile-deserialization	Print the time it takes to deserialize the snapshot. (developer-only
+trace-deserialization	bool	--no-trace-deserialization	Trace the snapshot deserialization. (developer-only
+serialization-statistics	bool	--no-serialization-statistics	Collect statistics on serialized objects. (developer-only
+regexp-optimization	bool	--regexp-optimization	generate optimized regexp code
+regexp-unroll	bool	--regexp-unroll	unroll small {} repeats when optimizing
+regexp-masked-dispatch	bool	--regexp-masked-dispatch	dispatch disjoint regexp alternations on the masked quick-check value
+regexp-quick-check	bool	--regexp-quick-check	generate quickcheck code when optimizing
+regexp-interpret-all	bool	--no-regexp-interpret-all	interpret all regexp code
+regexp-tier-up	bool	--regexp-tier-up	enable regexp interpreter and tier up to the compiler after the number of executions set by the tier up ticks flag
+regexp-tier-up-ticks	int	--regexp-tier-up-ticks=0	set the number of executions for the regexp interpreter before tiering-up to the compiler
+regexp-jit-all	bool	--no-regexp-jit-all	compile all regexp patterns directly to native code, skipping the interpreter (equivalent to --regexp-tier-up --regexp-tier-up-ticks=0, which is also the default
+regexp-peephole-optimization	bool	--regexp-peephole-optimization	enable peephole optimization for regexp bytecode
+regexp-results-cache	bool	--regexp-results-cache	enable the regexp results cache
+regexp-assemble-from-bytecode	bool	--no-regexp-assemble-from-bytecode	assemble regexp JIT-code from bytecode
+regexp-simd-in-rc	bool	--regexp-simd-in-rc	emit the SIMD scans directly in the regexp compiler, instead of via the bytecode peephole pass
+trace-regexp-peephole-optimization	bool	--no-trace-regexp-peephole-optimization	trace regexp bytecode peephole optimization (requires v8_enable_disassembler = true
+trace-regexp-bytecodes	bool	--no-trace-regexp-bytecodes	trace regexp bytecode execution (requires v8_enable_disassembler = true
+trace-regexp-exec	bool	--no-trace-regexp-exec	trace regexp execution (requires v8_enable_regexp_diagnostics = true).
+trace-regexp-exec-ool-subjects	bool	--no-trace-regexp-exec-ool-subjects	trace regexp execution out-of-line subject strings (requires v8_enable_regexp_diagnostics = true).
+trace-regexp-assembler	bool	--no-trace-regexp-assembler	trace regexp macro assembler calls (requires v8_enable_regexp_diagnostics = true).
+trace-regexp-compiler	bool	--no-trace-regexp-compiler	trace regexp compilation (requires v8_enable_regexp_diagnostics = true
+trace-regexp-graph-building	bool	--no-trace-regexp-graph-building	trace regexp AST to graph conversion (requires v8_enable_regexp_diagnostics = true
+trace-regexp-parser	bool	--no-trace-regexp-parser	trace regexp parsing (requires v8_enable_regexp_diagnostics = true
+trace-regexp-graph	bool	--no-trace-regexp-graph	trace the regexp graph (requires v8_enable_regexp_diagnostics = true
+print-regexp-graph	bool	--no-print-regexp-graph	print the regexp graph (requires v8_enable_regexp_diagnostics = true
+trace-regexp-tier-up	bool	--no-trace-regexp-tier-up	trace regexp tiering up execution (requires v8_enable_regexp_diagnostics = true
+enable-experimental-regexp-engine	bool	--no-enable-experimental-regexp-engine	recognize regexps with 'l' flag, run them on experimental engine (experimental
+default-to-experimental-regexp-engine	bool	--no-default-to-experimental-regexp-engine	run regexps with the experimental engine where possible
+experimental-regexp-engine-capture-group-opt	bool	--no-experimental-regexp-engine-capture-group-opt	enable time optimizations for the experimental regexp engine
+experimental-regexp-engine-capture-group-opt-max-memory-usage	uint64	--experimental-regexp-engine-capture-group-opt-max-memory-usage=1024	maximum memory usage in MB allowed for experimental engine
+trace-experimental-regexp-engine	bool	--no-trace-experimental-regexp-engine	trace execution of experimental regexp engine (developer-only
+enable-experimental-regexp-engine-on-excessive-backtracks	bool	--no-enable-experimental-regexp-engine-on-excessive-backtracks	fall back to a breadth-first regexp engine on excessive backtracking (experimental
+regexp-backtracks-before-fallback	uint	--regexp-backtracks-before-fallback=50000	number of backtracks during regexp execution before fall back to experimental engine if enable_experimental_regexp_engine_on_excessive_backtracks is set
+regexp-simd	bool	--regexp-simd	enable SIMD for regexp jit code
+trace-read-only-promotion	bool	--no-trace-read-only-promotion	trace the read-only promotion pass (developer-only
+trace-read-only-promotion-verbose	bool	--no-trace-read-only-promotion-verbose	trace the read-only promotion pass (developer-only
+testing-bool-flag	bool	--testing-bool-flag	testing_bool_flag
+testing-maybe-bool-flag	maybe_bool	--testing-maybe-bool-flag=unset	testing_maybe_bool_flag
+testing-int-flag	int	--testing-int-flag=13	testing_int_flag
+testing-float-flag	float	--testing-float-flag=2.5	float-flag
+testing-string-flag	string	--testing-string-flag="Hello, world!"	string-flag
+testing-prng-seed	int	--testing-prng-seed=42	Seed used for threading test randomness
+testing-bool-flag-A	bool	--no-testing-bool-flag-A	testing_bool_flag_A
+testing-bool-flag-B	bool	--testing-bool-flag-B	testing_bool_flag_B
+testing-bool-flag-C	bool	--no-testing-bool-flag-C	testing_bool_flag_C
+strict-termination-checks	bool	--no-strict-termination-checks	Enable strict terminating DCHECKs to prevent accidentally keeping on executing JS after terminating V8. (experimental
+fuzzing	bool	--no-fuzzing	Fuzzers use this flag to signal that they are ... fuzzing. This causes intrinsics to fail silently (e.g. return undefined) on invalid usage.
+hole-fuzzing	bool	--no-hole-fuzzing	Fuzzers use this flag to turn DCHECKs into NOPs  and CHECK failures into silent exits. This is useful if we want to find memory corruption primitives with a leaked hole, where the engine is already in a weird state
+sandbox-testing	bool	--no-sandbox-testing	Enable sandbox testing mode. This exposes the memory corruption API (if available) and enables the sandbox crash filter to terminate the process (with status zero) if a crash that does not represent a sandbox violation is detected.
+validate-generated-code	bool	--no-validate-generated-code	Enable generated code verifier
+validate-generated-code-include-code	bool	--no-validate-generated-code-include-code	Print the disassembled code as part of the generated code validator's output in case of violations. (developer-only
+validate-generated-code-non-fatal	bool	--no-validate-generated-code-non-fatal	Treat generated code validator violations as non-fatal. Can be used to find all issues rather than exiting after the first one. (developer-only
+sandbox-fuzzing	bool	--no-sandbox-fuzzing	Enable sandbox fuzzing mode. This exposes the memory corruption API and enables the sandbox crash filter to terminate the process (with non-zero status) if a crash that does not represent a sandbox violation is detected.
+sandbox-trap-fuzzing	bool	--no-sandbox-trap-fuzzing	Enable the trap-based sandbox fuzzing mode.
+verify-bytecode-light	bool	--no-verify-bytecode-light	Perform lightweight bytecode verification to ensure basic safety properties of generated bytecode, mostly around control-flow.
+verify-bytecode-full	bool	--no-verify-bytecode-full	Perform full bytecode verification to ensure generated bytecode is safe to execute when the sandbox is enabled (i.e. does not lead to out-of-sandbox memory corruption). Full verification is a strict superset of the lightweight verification.
+expose-memory-corruption-api	bool	--no-expose-memory-corruption-api	Exposes the memory corruption API. Set automatically by --sandbox-testing and --sandbox-fuzzing.
+sandbox-prohibit-insecure-mode	bool	--no-sandbox-prohibit-insecure-mode	Prohibits an insecure sandbox setup.
+freeze-flags-after-init	bool	--no-freeze-flags-after-init	Disallow changes to flag values after initializing V8
+cet-compatible	bool	--no-cet-compatible	Generate Intel CET compatible code
+embedded-src	string	--embedded-src=""	Path for the generated embedded data file. (mksnapshot only
+embedded-variant	string	--embedded-variant=""	Label to disambiguate symbols in embedded data file. (mksnapshot only
+startup-src	string	--startup-src=""	Write V8 startup as C++ src. (mksnapshot only
+startup-blob	string	--startup-blob=""	Write V8 startup blob file. (mksnapshot only
+target-arch	string	--target-arch=""	The mksnapshot target arch. (mksnapshot only
+target-os	string	--target-os=""	The mksnapshot target os. (mksnapshot only
+target-is-simulator	bool	--no-target-is-simulator	Instruct mksnapshot that the target is meant to run in the simulator and it can generate simulator-specific instructions. (mksnapshot only
+turbo-profiling-input	string	--turbo-profiling-input=""	Path of the input file containing basic information for builtins. (mksnapshot only
+turbo-log-builtins-count-input	string	--turbo-log-builtins-count-input=""	Path of the input file containing basic block counters for builtins for logging in turbolizer. (mksnapshot only
+text-is-readable	bool	--text-is-readable	Whether the .text section of binary can be read
+trace-minor-ms-parallel-marking	bool	--no-trace-minor-ms-parallel-marking	trace parallel marking for the young generation (developer-only
+minor-ms	bool	--no-minor-ms	perform young generation mark sweep GCs (experimental
+concurrent-minor-ms-marking	bool	--concurrent-minor-ms-marking	perform young generation marking concurrently
+black-allocated-pages	bool	--black-allocated-pages	allocate non-young objects during incremental marking on separate pages
+sticky-mark-bits	bool	--no-sticky-mark-bits	use sticky mark bits for separation of generations
+minor-ms-min-new-space-capacity-for-concurrent-marking-mb	uint	--minor-ms-min-new-space-capacity-for-concurrent-marking-mb=8	min new space capacity in MBs for using young generation concurrent marking.
+minor-ms-concurrent-marking-trigger	uint	--minor-ms-concurrent-marking-trigger=90	minor ms concurrent marking trigger in percent of the current new space capacity
+minor-ms-min-lab-size-kb	size_t	--minor-ms-min-lab-size-kb=0	override for the minimum lab size in KB to be used for new space allocations with minor ms. 
+handle-weak-ref-weakly-in-minor-gc	bool	--handle-weak-ref-weakly-in-minor-gc	Enables weak handling of WeakRef and FinalizationRegistry in minor GCs.
+help	bool	--help	Print usage message, including flags, on console
+print-flag-values	bool	--no-print-flag-values	Print all flag values of V8
+print-feature-flags-json	bool	--no-print-feature-flags-json	Print JS and Wasm feature flags grouped by in-progress, staged, and shipped
+slow-histograms	bool	--no-slow-histograms	Enable slow histograms with more overhead.
+use-external-strings	bool	--no-use-external-strings	Use external strings for source code
+map-counters	string	--map-counters=""	Map counters to a file
+mock-arraybuffer-allocator	bool	--no-mock-arraybuffer-allocator	Use a mock ArrayBuffer allocator for testing. (test-only / unsafe
+mock-arraybuffer-allocator-limit	size_t	--mock-arraybuffer-allocator-limit=0	Memory limit for mock ArrayBuffer allocator used to simulate OOM for testing.
+multi-mapped-mock-allocator	bool	--no-multi-mapped-mock-allocator	Use a multi-mapped mock ArrayBuffer allocator for testing.
+gdbjit	bool	--no-gdbjit	enable GDBJIT interface
+gdbjit-full	bool	--no-gdbjit-full	enable GDBJIT interface for all code objects
+gdbjit-dump	bool	--no-gdbjit-dump	dump elf objects with debug info to disk
+torque-dwarf	bool	--no-torque-dwarf	enable DWARF line info for Torque files
+gdbjit-dump-filter	string	--gdbjit-dump-filter=""	dump only objects containing this substring
+enable-slow-asserts	bool	--no-enable-slow-asserts	enable asserts that are slow to execute
+print-ast	bool	--no-print-ast	print source AST (developer-only
+print-scopes	bool	--no-print-scopes	print scopes (developer-only
+trace-contexts	bool	--no-trace-contexts	trace contexts operations (developer-only
+code-stats	bool	--no-code-stats	report code statistics after GC (developer-only
+print-handles	bool	--no-print-handles	report handles after GC (developer-only
+check-handle-count	bool	--no-check-handle-count	Check that there are not too many handles at GC
+print-global-handles	bool	--no-print-global-handles	report global handles after GC (developer-only
+trace-turbo-escape	bool	--no-trace-turbo-escape	enable tracing in escape analysis (developer-only
+trace-module-status	bool	--no-trace-module-status	Trace status transitions of ECMAScript modules (developer-only
+trace-normalization	bool	--no-trace-normalization	prints when objects are turned into dictionaries. (developer-only
+trace-lazy	bool	--no-trace-lazy	trace lazy compilation (developer-only
+trace-isolates	bool	--no-trace-isolates	trace isolate state changes (developer-only
+regexp-possessive-quantifier	bool	--no-regexp-possessive-quantifier	enable possessive quantifier syntax for testing
+print-break-location	bool	--no-print-break-location	print source location on debug break (developer-only
+logfile	string	--logfile="v8.log"	Specify the name of the log file, use '-' for console, '+' for a temporary file.
+logfile-per-isolate	bool	--logfile-per-isolate	Separate log files for each isolate.
+log	bool	--no-log	Minimal logging (no API, code, GC, suspect, or handles samples).
+log-all	bool	--no-log-all	Log all events to the log file.
+log-internal-timer-events	bool	--no-log-internal-timer-events	See --log-timer-events
+log-timer-events	bool	--no-log-timer-events	Log timer events (incl. console.time* and Date.now).
+log-source-code	bool	--no-log-source-code	Log source code.
+log-source-position	bool	--no-log-source-position	Log detailed source information.
+log-code	bool	--no-log-code	Log code events to the log file without profiling.
+log-feedback-vector	bool	--no-log-feedback-vector	Log FeedbackVectors on first creation
+log-code-disassemble	bool	--no-log-code-disassemble	Log all disassembled code to the log file.
+log-function-events	bool	--no-log-function-events	Log function events (parse, compile, execute) separately.
+detailed-line-info	bool	--no-detailed-line-info	Always generate detailed line information for CPU profiling.
+prof-include-idle	bool	--no-prof-include-idle	Include idle samples in the profile
+perfetto-code-logger	bool	--no-perfetto-code-logger	Enable the Perfetto code data source.
+prof-sampling-interval	int	--prof-sampling-interval=1000	Interval for --prof samples (in microseconds).
+prof-cpp	bool	--no-prof-cpp	Like --prof, but ignore generated code.
+prof-browser-mode	bool	--prof-browser-mode	Used with --prof, turns on browser-compatible mode for profiling.
+prof	bool	--no-prof	Log statistical profiling information (implies --log-code).
+ll-prof	bool	--no-ll-prof	Enable low-level linux profiler. (developer-only
+perf-basic-prof	bool	--no-perf-basic-prof	Enable basic support for perf profiler. (developer-only
+perf-basic-prof-path	string	--perf-basic-prof-path="/tmp"	directory to write perf-<pid>.map symbol file to
+perf-basic-prof-only-functions	bool	--no-perf-basic-prof-only-functions	Only report function code ranges to perf (i.e. no stubs). (developer-only
+perf-prof	bool	--no-perf-prof	Enable experimental annotate support for perf profiler. (developer-only
+perf-prof-path	string	--perf-prof-path="."	directory to write jit-<pid>.dump symbol file to
+perf-prof-annotate-wasm	bool	--no-perf-prof-annotate-wasm	Used with --perf-prof, load wasm source map and provide annotate support (experimental). (developer-only
+perf-prof-delete-file	bool	--no-perf-prof-delete-file	Remove the perf file right after creating it (for testing only). (developer-only
+perf-prof-unwinding-info	bool	--no-perf-prof-unwinding-info	Enable unwinding info for perf linux profiler (experimental). (developer-only
+gc-fake-mmap	string	--gc-fake-mmap="/tmp/__v8_gc__"	Specify the name of the file for fake gc mmap used in ll_prof
+redirect-code-traces	bool	--no-redirect-code-traces	output deopt information and disassembly into file code-<pid>-<isolate id>.asm
+redirect-code-traces-to	string	--redirect-code-traces-to=""	output deopt information and disassembly into the given file
+print-opt-source	bool	--no-print-opt-source	print source code of optimized and inlined functions (developer-only
+vtune-prof-annotate-wasm	bool	--no-vtune-prof-annotate-wasm	Used when v8_enable_vtunejit is enabled, load wasm source map and provide annotate support (experimental).
+win64-unwinding-info	bool	--win64-unwinding-info	Enable unwinding info for Windows/x64
+interpreted-frames-native-stack	bool	--no-interpreted-frames-native-stack	Show interpreted frames on the native stack (useful for external profilers).
+enable-etw-stack-walking	bool	--no-enable-etw-stack-walking	Enable etw stack walking for windows
+etw-trace-debug	bool	--no-etw-trace-debug	Enable etw debug logging (only on debug builds
+enable-etw-by-custom-filter-only	bool	--no-enable-etw-by-custom-filter-only	Enable etw stack walking for windows, but only if explicitly specified in a WPR profile
+print-builtin-size	bool	--no-print-builtin-size	print code size for builtins
+trace-elements-transitions	bool	--no-trace-elements-transitions	trace elements transitions (developer-only
+trace-creation-allocation-sites	bool	--no-trace-creation-allocation-sites	trace the creation of allocation sites (developer-only
+print-code	bool	--no-print-code	print generated code (developer-only
+print-opt-code	bool	--no-print-opt-code	print optimized code (developer-only
+print-opt-code-filter	string	--print-opt-code-filter="*"	filter for printing optimized code
+print-code-verbose	bool	--no-print-code-verbose	print more information for code (developer-only
+print-builtin-code	bool	--no-print-builtin-code	print generated code for builtins (developer-only
+print-builtin-code-filter	string	--print-builtin-code-filter="*"	filter for printing builtin code
+print-regexp-code	bool	--no-print-regexp-code	print generated regexp code (developer-only
+print-regexp-bytecode	bool	--no-print-regexp-bytecode	print generated regexp bytecode (developer-only
+predictable	bool	--no-predictable	enable predictable mode
+predictable-gc-schedule	bool	--no-predictable-gc-schedule	Predictable garbage collection schedule. Fixes heap growing, idle, and memory reducing behavior.
+single-threaded	bool	--no-single-threaded	disable the use of background tasks
+single-threaded-gc	bool	--no-single-threaded-gc	disable the use of background gc tasks
+single-threaded-gc-in-background	bool	--single-threaded-gc-in-background	disable the use of background gc tasks when in background
+parallel-pause-for-gc-in-background	bool	--parallel-pause-for-gc-in-background	Use parallel threads in the atomic pause for background GCs
+incremental-marking-for-gc-in-background	bool	--incremental-marking-for-gc-in-background	Use parallel threads in the atomic pause for background GCs
+shared-heap	bool	--no-shared-heap	Enables a shared heap between isolates. (experimental
+empty-shared-heap	bool	--no-empty-shared-heap	Enables a shared heap, but not shared allocations
+proto-assign-seq-opt	bool	--proto-assign-seq-opt	Enable optimizing a sequence of `Class_X.prototype.[key] = ...`by replacing it by a runtime code somewhat equivalent to `Object.assign(Class_X.prototype, [boilerplate_obj])`
+proto-assign-seq-opt-count	uint	--proto-assign-seq-opt-count=2	The minimum number of consecutive property assignments on the prototype object for replacing it with a single byte code
+proto-assign-seq-lazy-func-opt	bool	--no-proto-assign-seq-lazy-func-opt	Functions bulk assigned to prototype via SetPrototypeProperties will remain in SharedFunctionInfo (Rather than JSFunction) State until first access (experimental
+private-field-bytecodes	bool	--no-private-field-bytecodes	Use specialized bytecodes for Get/Set Private Fields (experimental
+track-array-buffer-views	bool	--track-array-buffer-views	Track TypedArrays and DataViews attached to array buffers and update them in-place when the buffer detaches
+superspreading	bool	--no-superspreading	Allow arbitrary length spread arguments on supported builtins (experimental
+fast-proxy-ic	bool	--no-fast-proxy-ic	Support proxy traps in ICs
+is-standalone-d8-shell	bool	--no-is-standalone-d8-shell	Tells V8 it's running as part of the d8. This flag should not be set in other cases.
+disallow-unsafe-flags	bool	--no-disallow-unsafe-flags	Prevents the use of flags that are considered unsafe. Setting this flag will make V8 treat the unsafe flags below as flag contradiction and either crash or exit gracefully with a message (depending on the curreny AbortMode
+run-as-security-poc	bool	--no-run-as-security-poc	Run programs as security proof of concept (POC).
+run-as-sandbox-security-poc	bool	--no-run-as-sandbox-security-poc	Run programs as security proof of concept (POC) for the V8 sandbox
+verify-predictable	bool	--no-verify-predictable	this mode is used for checking that V8 behaves predictably
+dump-allocations-digest-at-alloc	int	--dump-allocations-digest-at-alloc=-1	dump allocations digest each n-th allocation
