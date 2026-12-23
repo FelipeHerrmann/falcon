@@ -13,6 +13,7 @@ const { popular, popularOrigin, isGoto, isSafeLink, isLiveApp, named, siteLabel,
 const { openHistory } = require('./history');
 const downloads = require('./downloads');
 const installer = require('./instalar');
+const updater = require('./atualizar');
 const { openFavorites } = require('./favorites');
 const { OPTIONS, BAR, accepts, cleanTheme, prefs, loadPrefs, setPref } = require('./prefs');
 
@@ -78,7 +79,7 @@ function push() {
       blocked: cur?.blocked || 0,
       blocking: blocker ? blocker.isOn(cur?.url) : false,
       ready: !!blocker, download: downloads.summary(),
-      page: cur?.page || '', theme: prefs.theme, color: prefs.color, font: prefs.font, clock: prefs.clock, barSize: prefs.barSize,
+      page: cur?.page || '', theme: prefs.theme, color: prefs.color, font: prefs.font, clock: prefs.clock, barSize: prefs.barSize, update: { ...updater.state },
       accent: prefs.accent, custom: prefs.themes.find((t) => t.id === prefs.color) || null, showShield: prefs.showShield,
       starred: !!cur?.url && favs.has(cur.url), favs: showsFavs() ? favs.all().slice(0, 60) : null,
     });
@@ -735,6 +736,10 @@ const commands = {
     if (name === 'barSize' || name === 'favBar') layout();
     push();
   },
+  update: () => {
+    if (updater.state.status === 'pronta') { updater.setRestart(true); win.close(); } else updater.download();
+  },
+  releasePage: () => createTab({ url: 'https://github.com/FelipeHerrmann/falcon/releases/latest' }),
   settingsPage: () => openPage('settings'),
   saveTheme: (t) => {
     const theme = cleanTheme(t);
@@ -899,7 +904,7 @@ const queries = {
     const { response } = await dialog.showMessageBox(win, { type: 'question', message: `Apagar o histórico de ${host}?`, detail: 'Isso não pode ser desfeito. O login no site continua.', buttons: ['Cancelar', 'Apagar'], defaultId: 0, cancelId: 0 });
     if (response === 1) hist.removeSite(String(host));
   },
-  settings: () => ({ ...Object.fromEntries(Object.keys(OPTIONS).map((k) => [k, prefs[k]])), themes: prefs.themes, startPage: prefs.startPage, startSet: prefs.startSet, bar: BAR, dns: prefs.dns, dnsList: Object.entries(DNS).map(([id, [label]]) => [id, label]), hidden: prefs.hiddenSites.length, version: app.getVersion() }),
+  settings: () => ({ ...Object.fromEntries(Object.keys(OPTIONS).map((k) => [k, prefs[k]])), themes: prefs.themes, startPage: prefs.startPage, startSet: prefs.startSet, bar: BAR, dns: prefs.dns, dnsList: Object.entries(DNS).map(([id, [label]]) => [id, label]), hidden: prefs.hiddenSites.length, version: app.getVersion(), canUpdate: !!updater.kind }),
   // Endereços de abertura, um por linha. Devolve o que ficou gravado e o que não é endereço.
   saveStart: ({ kind, text } = {}) => {
     const good = [], bad = [];
@@ -910,6 +915,7 @@ const queries = {
     if (kind === 'pagina') setPref('startPage', good[0] || ''); else if (kind === 'conjunto') setPref('startSet', good);
     return { good, bad };
   },
+  checkUpdate: () => updater.check(),
   openNow: () => tabs.map((t) => t.url).filter(isWebUrl),
   favorites: (text) => (String(text || '').trim() ? favs.match(String(text).trim(), 1000) : favs.all()),
   editFavorite: ({ url, title, to } = {}) => { const ok = favs.edit(url, title || '', String(to || '').trim()); push(); return ok; },
@@ -1029,7 +1035,8 @@ function restoreTabs() {
   const list = (saved?.tabs || []).filter((t) => isWebUrl(t.url));
   const fromArgs = process.argv.slice(1).filter(isWebUrl);
   let first = 0;
-  if (prefs.start === 'continuar') {
+  if (prefs.start === 'continuar' || process.env.NAV_CONTINUAR) { // depois de atualizar, sempre volta de onde parou
+    delete process.env.NAV_CONTINUAR;
     for (const t of list) createTab({ ...t, background: true, load: false, restored: true }); // só a ativa carrega
     first = saved?.active;
   } else {
@@ -1100,10 +1107,10 @@ app.whenReady().then(async () => {
   win.on('leave-full-screen', () => { if (pageFullscreen) { pageFullscreen = false; layout(); } });
   win.on('close', (e) => {
     const n = downloads.active().length;
-    if (n && dialog.showMessageBoxSync(win, { type: 'question', message: n > 1 ? `${n} downloads ainda não terminaram` : 'Um download ainda não terminou', detail: 'Fechar agora cancela.', buttons: ['Continuar baixando', 'Fechar mesmo assim'], defaultId: 0, cancelId: 0 }) === 0) return e.preventDefault();
+    if (n && dialog.showMessageBoxSync(win, { type: 'question', message: n > 1 ? `${n} downloads ainda não terminaram` : 'Um download ainda não terminou', detail: 'Fechar agora cancela.', buttons: ['Continuar baixando', 'Fechar mesmo assim'], defaultId: 0, cancelId: 0 }) === 0) { updater.setRestart(false); return e.preventDefault(); }
     quitting = true; writeSession(); dropPre(); if (spare) spare.webContents.close(); });
   win.on('closed', () => app.quit());
-  app.on('will-quit', () => { if (prefs.keep === 'sair') hist.clear(); hist.close(); });
+  app.on('will-quit', () => { if (prefs.keep === 'sair') hist.clear(); hist.close(); updater.finish(); });
   layout();
   const uiReady = ui.webContents.loadFile(path.join(__dirname, 'ui/index.html'));
 
@@ -1122,6 +1129,10 @@ app.whenReady().then(async () => {
   filterGate.then(() => { filterGate = null; });
   await uiReady;
   restoreTabs();
+  updater.start(push);
+  const look = async () => { if (prefs.updates !== 'nunca' && await updater.check() === 'nova' && prefs.updates === 'auto') updater.download(); };
+  setTimeout(look, process.env.NAV_ATUALIZAR ? 1500 : 20000);
+  setInterval(look, 6 * 3600000);
   if (!process.env.NAV_JANELA) installer.offer(win, prefs, setPref);
   warmSpare();
   setInterval(() => tabs.forEach((t) => [...t.back, ...t.fwd].forEach((e) => { if (Date.now() - e.at > 5 * 60000) unload(e); })), 60000);

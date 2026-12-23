@@ -6,13 +6,15 @@ destino="$HOME/.local/opt/navegador-leve"
 menu="$HOME/.local/share/applications"
 if [ "$origem" = "$destino" ]; then echo "Rode a partir da pasta do projeto."; exit 1; fi
 mkdir -p "$(dirname "$destino")" "$menu"
+# As primeiras linhas trazem a versão do Falcon, que muda sempre e não afeta o motor.
+sem_versao() { sed '1,12{/"version"/d}' "$1/package-lock.json" 2>/dev/null; }
 # Mesmo motor já instalado: troca só o código. Pode ser feito com o navegador aberto; vale na próxima abertura.
-if [ -x "$destino/navegador-leve" ] && cmp -s "$origem/package-lock.json" "$destino/package-lock.json" && cmp -s "$origem/node_modules/electron/dist/version" "$destino/node_modules/electron/dist/version"; then
+if [ -x "$destino/navegador-leve" ] && cmp -s <(sem_versao "$origem") <(sem_versao "$destino") && cmp -s "$origem/node_modules/electron/dist/version" "$destino/node_modules/electron/dist/version"; then
   rm -rf "$destino/src.novo" "$destino/src.antigo"
   cp -a "$origem/src" "$destino/src.novo"
   mv "$destino/src" "$destino/src.antigo" && mv "$destino/src.novo" "$destino/src"
   rm -rf "$destino/src.antigo"
-  cp -a "$origem"/{tools,package.json,README.md} "$destino/"
+  cp -a "$origem"/{tools,package.json,package-lock.json,README.md} "$destino/"
 else
 rm -rf "$destino.novo"
 mkdir "$destino.novo"

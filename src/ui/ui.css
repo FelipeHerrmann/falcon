@@ -69,6 +69,7 @@ header { position: relative; height: var(--top); border-bottom: 1px solid var(--
 #login input { width: 200px; }
 #login button { padding: 0 14px; }
 #shield { display: flex; align-items: center; gap: 4px; padding: 0 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+#bar > #update { padding: 0 12px; background: var(--field); color: var(--accent); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 #shield.off { opacity: .4; }
 #menu { display: flex; align-items: center; gap: 6px; padding: 0 12px 0 8px; }
 /* Minimizar e fechar: ocupam o canto da tela e só aparecem com o mouse ali (ou pelo teclado). */

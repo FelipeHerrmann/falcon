@@ -37,6 +37,11 @@ nav.on('state', (s) => {
   if (!sliding) document.body.style.setProperty('--size', `${s.barSize}px`);
   if (changedTab) preview = false;
   if (!preview && !picking) paint(s.custom, s.accent);
+  const up = s.update, busy = up.status === 'baixando';
+  $('update').hidden = !up.status;
+  $('update').disabled = busy;
+  $('update').textContent = busy ? `Baixando ${up.percent}%` : up.status === 'pronta' ? 'Reiniciar para atualizar' : up.status === 'erro' ? 'Tentar atualizar de novo' : `Atualizar para ${up.version}`;
+  $('update').title = up.error || (up.status === 'pronta' ? 'Suas abas voltam. Se preferir, a troca acontece quando você fechar o Falcon' : `Falcon ${up.version} disponível`);
   $('star').hidden = !s.url || !!s.error;
   $('star').className = s.starred ? 'on' : '';
   $('star').title = s.starred ? 'Remover dos favoritos (Ctrl+D)' : 'Adicionar aos favoritos (Ctrl+D)';
@@ -327,6 +332,7 @@ function drawFavBar(list) {
   }));
 }
 $('favbar').onwheel = (e) => { $('favbar').scrollLeft += e.deltaY || e.deltaX; };
+$('update').onclick = () => nav.cmd('update');
 $('star').onclick = () => nav.cmd('star');
 async function drawFavorites() {
   const text = $('fsearch').value, list = await nav.ask('favorites', text);
@@ -455,7 +461,15 @@ async function drawSettings() {
     line('Guardar histórico', 'Prazos novos apagam o que for mais antigo na próxima abertura', menu('keep', [['sempre', 'Sempre'], ['90', 'Por 90 dias'], ['30', 'Por 30 dias'], ['7', 'Por 7 dias'], ['sair', 'Apagar tudo ao fechar'], ['nunca', 'Não guardar novas visitas']], 'Guardar histórico')),
     line('Apagar histórico', 'Escolha o período', button('Apagar…', () => nav.ask('clearHistory'))),
     line('Cookies e dados dos sites', 'Sai de todas as contas', button('Limpar…', async (e) => { const b = e.target; if (await nav.ask('clearData')) b.textContent = 'Limpo'; })),
-    el('p', { textContent: `Falcon ${v.version}` }),
+    el('h2', { textContent: 'Atualizações' }),
+    ...(v.canUpdate ? [
+      line('Versões novas', 'Procura no GitHub ao abrir e a cada 6 horas', menu('updates', [['avisar', 'Avisar e esperar meu clique'], ['auto', 'Baixar sozinho'], ['nunca', 'Não procurar']], 'Versões novas')),
+      line(`Você tem o Falcon ${v.version}`, '', el('div', { className: 'controls' }, button('O que mudou', () => nav.cmd('releasePage')), button('Procurar agora', async (e) => {
+        const b = e.target; b.disabled = true; b.textContent = 'Procurando…';
+        const r = await nav.ask('checkUpdate');
+        b.disabled = false; b.textContent = r === 'nova' ? 'Versão nova: veja o botão no topo' : r === 'atual' ? 'Você já tem a mais recente' : 'Não deu para procurar agora';
+      }))),
+    ] : [line(`Falcon ${v.version}`, 'Aberto direto do código: atualize pelo Git', '')]),
   );
 }
 $('min').onclick = () => nav.cmd('minimize');

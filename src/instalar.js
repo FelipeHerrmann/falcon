@@ -6,7 +6,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const from = process.env.APPIMAGE || '';
+// Outro programa em AppImage que abra um link aqui passa adiante o caminho dele: só vale se o Falcon roda mesmo dessa imagem.
+const mount = process.env.APPDIR || '';
+const from = mount && process.execPath.startsWith(mount + path.sep) ? process.env.APPIMAGE || '' : '';
 const home = os.homedir();
 const data = process.env.XDG_DATA_HOME || path.join(home, '.local/share');
 const dir = path.join(home, '.local/opt/falcon');
@@ -73,4 +75,6 @@ function safeToRun() {
     detail: 'Sem ela, um site malicioso teria mais facilidade para atingir o computador. O README do projeto explica como liberar.',
   }) === 1;
 }
-module.exports = { pending, run, offer, safeToRun };
+// O AppImage instalado foi trocado por outra versão.
+function installedAt(file, version) { if (file === target) fs.writeFileSync(versionFile, version); }
+module.exports = { image: from, newer, installedAt, pending, run, offer, safeToRun };
