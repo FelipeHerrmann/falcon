@@ -1,15 +1,21 @@
 'use strict';
 // Sites populares: completam o endereço enquanto o histórico ainda está vazio.
-const POPULAR = ['www.google.com', 'www.youtube.com', 'www.amazon.com.br', 'www.mercadolivre.com.br', 'www.instagram.com', 'www.facebook.com',
-  'web.whatsapp.com', 'g1.globo.com', 'ge.globo.com', 'www.globo.com', 'www.uol.com.br', 'www.terra.com.br', 'pt.wikipedia.org', 'github.com',
-  'www.netflix.com', 'x.com', 'www.reddit.com', 'www.linkedin.com', 'www.magazineluiza.com.br', 'shopee.com.br', 'www.twitch.tv',
-  'www.olx.com.br', 'www.kabum.com.br', 'chatgpt.com', 'claude.ai', 'mail.google.com', 'outlook.live.com', 'www.tiktok.com', 'www.gov.br', 'stackoverflow.com'];
+const POPULAR = require('./lista-sites');
 
 function popular(text) {
   const t = text.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '');
   if (t.length < 2) return null;
   const hit = POPULAR.find((h) => h.replace(/^www\./, '').startsWith(t));
   return hit ? { host: hit.replace(/^www\./, ''), origin: `https://${hit}`, visits: 0, typedLength: t.length } : null;
+}
+// Outros sites conhecidos que combinam com o texto, para a lista de sugestões.
+const bare = (h) => h.replace(/^www\./, '');
+function guesses(text, max = 3) {
+  const t = bare(text.trim().toLowerCase().replace(/^https?:\/\//, ''));
+  if (t.length < 2 || /[\s/?#]/.test(t)) return [];
+  const starts = POPULAR.filter((h) => bare(h).startsWith(t));
+  const inside = t.length < 3 ? [] : POPULAR.filter((h) => !starts.includes(h) && bare(h).split('.').slice(0, -1).some((part) => part.startsWith(t)));
+  return [...starts, ...inside].slice(0, max).map((h) => ({ kind: 'site', title: siteLabel(bare(h)), url: `https://${h}/`, host: bare(h) }));
 }
 const popularOrigin = (host) => { const h = host.replace(/^www\./, ''); const hit = POPULAR.find((x) => x.replace(/^www\./, '') === h); return hit && `https://${hit}`; };
 
@@ -50,6 +56,19 @@ function isSafeLink(from, to) {
     return !RISKY.test(what) && !ACTION.test(what);
   } catch { return false; }
 }
+// Endereço do histórico ou da lista que pode ser aberto enquanto a pessoa ainda digita.
+function isSafeVisit(url) {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'https:' || u.username || PRIVATE.test(u.hostname) || isLiveApp(url)) return false;
+    if (u.pathname === '/' && !u.search) return true;
+    const what = withoutTitles(u.pathname) + u.search;
+    return !SEARCH_HOST.test(u.hostname) && !VIDEO.test(u.hostname) && !FILE.test(u.pathname) && !RISKY.test(what) && !ACTION.test(what);
+  } catch { return false; }
+}
+// Mesmo dono: g1.globo.com e ge.globo.com, mas não dois sites .com.br quaisquer.
+const siteOf = (url) => { const p = new URL(url).hostname.split('.'); return p.slice(p.at(-1).length === 2 && p.at(-2)?.length <= 3 ? -3 : -2).join('.'); };
+const isLikely = (from, to) => isSearchResult(from, to) || (isSafeLink(from, to) && siteOf(from) === siteOf(to));
 // Aplicativos que só aceitam uma janela ou mantêm conversa ao vivo: nunca ganham uma cópia escondida.
 const LIVE_APP = /(^|\.)(mail|outlook|chat|chatgpt|claude|gemini|copilot|perplexity|whatsapp|telegram|discord|slack|teams|messenger|meet|zoom|calendar)\./i;
 const isLiveApp = (url) => { try { return LIVE_APP.test(new URL(url).hostname); } catch { return false; } };
@@ -72,4 +91,4 @@ const STARTERS = [['Google', 'https://www.google.com'], ['YouTube', 'https://www
 const LABELS = { 'pt.wikipedia.org': 'Wikipédia', 'github.com': 'GitHub', 'facebook.com': 'Facebook', 'uol.com.br': 'UOL', 'netflix.com': 'Netflix', 'x.com': 'X', 'chatgpt.com': 'ChatGPT', 'claude.ai': 'Claude',
   ...Object.fromEntries(STARTERS.map(([n, u]) => [new URL(u).host.replace(/^www\./, ''), n])) };
 const siteLabel = (host) => LABELS[host] || host;
-module.exports = { isLiveApp, named, siteLabel, STARTERS,  popular, popularOrigin, isSearchResult, isGoto, isSafeLink };
+module.exports = { guesses, isSafeVisit, isLikely, isLiveApp, named, siteLabel, STARTERS,  popular, popularOrigin, isSearchResult, isGoto, isSafeLink };

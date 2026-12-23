@@ -30,7 +30,13 @@ function openHistory() {
     match: db.prepare(`SELECT url, title, icon FROM urls WHERE url LIKE :like ESCAPE '\\' OR title LIKE :like ESCAPE '\\'
       ORDER BY ${SCORE} DESC LIMIT 5`),
     top: db.prepare(`SELECT origin AS url, host AS title, MAX(icon) AS icon, SUM(${SCORE}) AS score FROM urls GROUP BY host ORDER BY score DESC LIMIT 8`),
-    list: db.prepare(`SELECT url, title, icon, last FROM urls WHERE url LIKE :like ESCAPE '\\' OR title LIKE :like ESCAPE '\\' ORDER BY last DESC LIMIT 300`),
+    list: db.prepare(`SELECT url, title, icon, last FROM urls WHERE (url LIKE :like ESCAPE '\\' OR title LIKE :like ESCAPE '\\')
+      AND last >= :since AND (:host = '' OR host = :host) ORDER BY last DESC LIMIT 200 OFFSET :skip`),
+    sites: db.prepare(`SELECT host, MAX(icon) AS icon, COUNT(*) AS pages, SUM(visits) AS visits, MAX(last) AS last FROM urls
+      WHERE host LIKE :like ESCAPE '\\' AND last >= :since GROUP BY host ORDER BY visits DESC LIMIT 200 OFFSET :skip`),
+    removeSite: db.prepare('DELETE FROM urls WHERE host = ?'),
+    removeSince: db.prepare('DELETE FROM urls WHERE last >= ?'),
+    removeBefore: db.prepare('DELETE FROM urls WHERE last < ?'),
     remove: db.prepare('DELETE FROM urls WHERE url = ?'),
   };
   const clean = (u) => { const x = new URL(u); x.username = ''; x.password = ''; x.hash = ''; return x; };
@@ -50,7 +56,11 @@ function openHistory() {
     originOf(host) { return q.origin.get(host.replace(/^www\./, ''))?.origin; },
     match(text) { return q.match.all({ like: `%${esc(text.trim())}%`, now: Date.now() }); },
     top() { return q.top.all({ now: Date.now() }); },
-    list(text) { return q.list.all({ like: `%${esc(text.trim())}%` }); },
+    list({ text = '', since = 0, host = '', skip = 0 }) { return q.list.all({ like: `%${esc(text.trim())}%`, since, host, skip }); },
+    sites({ text = '', since = 0, skip = 0 }) { return q.sites.all({ like: `%${esc(text.trim())}%`, since, skip }); },
+    removeSite(host) { q.removeSite.run(host); },
+    removeSince(time) { q.removeSince.run(time); },
+    removeBefore(time) { q.removeBefore.run(time); },
     remove(url) { q.remove.run(url); },
     clear() { db.exec('DELETE FROM urls; PRAGMA wal_checkpoint(TRUNCATE); VACUUM;'); },
     close() { db.close(); },

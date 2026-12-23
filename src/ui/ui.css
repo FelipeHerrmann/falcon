@@ -1,6 +1,17 @@
 /* A altura do topo também está em TOP, no main.js. */
 :root { color-scheme: light dark; --top: 84px; --strip: #ebe9e4; --bg: #f8f7f5; --field: #eeece8; --hover: #e4e1db; --line: #e6e3dd; --text: #1d1c1a; --dim: #6d6963; --accent: #8a6a3a; --danger: #b3392f; }
 @media (prefers-color-scheme: dark) { :root { --strip: #0c0c0d; --bg: #161618; --field: #1d1d20; --hover: #2a2a2e; --line: #232326; --text: #edecea; --dim: #97948f; --accent: #d2b78c; --danger: #d9584c; } }
+/* Temas: cada cor tinge as superfícies de leve e define o destaque. */
+[data-color=oceano] { --hue: #3f86c9; --accent: light-dark(#23649f, #86bdf0); }
+[data-color=floresta] { --hue: #4c9a63; --accent: light-dark(#2f7044, #8fce9f); }
+[data-color=vinho] { --hue: #b34a63; --accent: light-dark(#94324b, #eb9db0); }
+[data-color=violeta] { --hue: #7d63c9; --accent: light-dark(#5d45a3, #bfacf5); }
+[data-color=grafite] { --hue: #808080; --accent: light-dark(#4d4d4d, #c9c9c9); }
+[data-color=oceano], [data-color=floresta], [data-color=vinho], [data-color=violeta], [data-color=grafite] {
+  --strip: light-dark(color-mix(in oklab, var(--hue) 17%, #efefef), color-mix(in oklab, var(--hue) 9%, #0a0a0b)); --bg: light-dark(color-mix(in oklab, var(--hue) 4%, #fafafa), color-mix(in oklab, var(--hue) 10%, #141415));
+  --field: light-dark(color-mix(in oklab, var(--hue) 11%, #f1f1f1), color-mix(in oklab, var(--hue) 14%, #1b1b1d)); --hover: light-dark(color-mix(in oklab, var(--hue) 19%, #e9e9e9), color-mix(in oklab, var(--hue) 20%, #28282b));
+  --line: light-dark(color-mix(in oklab, var(--hue) 14%, #e9e9e9), color-mix(in oklab, var(--hue) 14%, #212123)); --dim: light-dark(#62646a, #9b9ca1); }
+[data-color=preto] { --strip: light-dark(#e6e6e6, #000); --bg: light-dark(#fff, #000); --field: light-dark(#eee, #161616); --hover: light-dark(#dcdcdc, #262626); --line: light-dark(#bbb, #333); --text: light-dark(#000, #fff); --dim: light-dark(#444, #bdbdbd); --accent: light-dark(#000, #fff); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; height: 100vh; font: 13px Inter, "Noto Sans", system-ui, sans-serif; background: var(--bg); color: var(--text); overflow: hidden; user-select: none; }
@@ -96,5 +107,24 @@ i { display: grid; place-items: center; background: var(--hover); border-radius:
 #hlist .item { min-width: 0; flex: 1; }
 #hlist .line > button:last-child { opacity: 0; }
 #hlist .line:hover > button:last-child, #hlist .line > button:last-child:focus-visible { opacity: 1; }
+#hlist input, .option input { width: 16px; height: 16px; flex: none; padding: 0; accent-color: var(--accent); }
+#hlist .line input { margin-left: 14px; opacity: .35; }
+#hlist .line:hover input, #hlist .line input:checked, #hlist .line input:focus-visible { opacity: 1; }
+#hmore { display: block; margin: 12px auto; padding: 0 16px; background: var(--field); }
+.choice { display: flex; flex: none; gap: 2px; padding: 3px; border-radius: 12px; background: var(--field); }
+.row .choice button, .choice button { height: 28px; padding: 0 12px; border-radius: 9px; background: none; color: var(--dim); }
+.row .choice button[aria-pressed=true], .choice button[aria-pressed=true] { background: var(--bg); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
+#settings { align-self: start; width: min(760px, 100%); height: calc(100vh - var(--top) - 48px); overflow-y: auto; text-align: left; padding: 0 14px; }
+#settings h2 { font-size: 13px; font-weight: 500; color: var(--accent); margin: 26px 0 4px; }
+#settings > p { color: var(--dim); margin: 24px 0; }
+.option { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 58px; border-bottom: 1px solid var(--line); }
+.option b { display: block; font-weight: 450; font-size: 14px; }
+.option small { color: var(--dim); font-size: 12.5px; }
+.option > button, select { height: 34px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--field); color: var(--text); font: inherit; flex: none; }
+.colors { display: flex; gap: 8px; flex: none; }
+.colors button { min-width: 26px; width: 26px; height: 26px; border-radius: 50%; }
+.colors [data-v=areia] { background: #c9a66b; } .colors [data-v=oceano] { background: #3f86c9; } .colors [data-v=floresta] { background: #4c9a63; } .colors [data-v=vinho] { background: #b34a63; }
+.colors [data-v=violeta] { background: #7d63c9; } .colors [data-v=grafite] { background: #808080; } .colors [data-v=preto] { background: linear-gradient(90deg, #000 50%, #fff 50%); }
+.colors [aria-pressed=true] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
 #hlist time { color: var(--dim); font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .loading-page #progress { animation: none; width: 100%; } }

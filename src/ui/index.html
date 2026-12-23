@@ -29,7 +29,12 @@
 <form id="login" hidden><p id="lhost"></p><input id="luser" placeholder="Usuário" aria-label="Usuário" autocomplete="off" spellcheck="false"><input id="lpass" type="password" placeholder="Senha" aria-label="Senha" autocomplete="off"><button>Entrar</button><button type="button" id="lcancel">Cancelar</button></form>
 <main>
   <section id="start"><time id="clock"></time><p id="today"></p><div id="top"></div></section>
-  <section id="history" hidden><div class="row"><h1>Histórico</h1><input id="hsearch" placeholder="Buscar no histórico" aria-label="Buscar no histórico"><button id="hclear">Apagar tudo</button></div><div id="hlist"></div></section>
+  <section id="history" hidden>
+    <div class="row"><h1>Histórico</h1><input id="hsearch" placeholder="Buscar no histórico" aria-label="Buscar no histórico"><button id="hclear">Apagar…</button></div>
+    <div class="row"><div class="choice" id="hview"><button data-v="paginas">Páginas</button><button data-v="sites">Sites</button></div><div class="choice" id="hperiod"><button data-v="hoje">Hoje</button><button data-v="semana">7 dias</button><button data-v="mes">30 dias</button><button data-v="tudo">Tudo</button></div><button id="hhost" hidden></button><button id="hpicked" hidden></button></div>
+    <div id="hlist"></div>
+  </section>
+  <section id="settings" hidden></section>
   <section id="error" hidden><h1>Não foi possível abrir a página</h1><p id="errurl"></p><p id="errdesc"></p><button id="retry">Tentar de novo</button></section>
 </main>
 <template id="lens"><svg viewBox="0 0 24 24"><path d="M10.8 17a6.2 6.2 0 1 0 0-12.4 6.2 6.2 0 0 0 0 12.4M15.4 15.4 19.5 19.5"/></svg></template>

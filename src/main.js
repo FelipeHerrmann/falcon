@@ -9,11 +9,11 @@ const { setupBlocker } = require('./blocker');
 const { toUrl, isWebUrl, SEARCH } = require('./url');
 const os = require('node:os');
 const turbo = require('./turbo');
-const { popular, popularOrigin, isGoto, isSafeLink, isLiveApp, named, siteLabel, STARTERS } = require('./sites');
+const { popular, popularOrigin, isGoto, isSafeLink, isLiveApp, named, siteLabel, STARTERS, guesses, isSafeVisit, isLikely } = require('./sites');
 const { openHistory } = require('./history');
 const downloads = require('./downloads');
 const installer = require('./instalar');
-const { prefs, loadPrefs, setPref } = require('./prefs');
+const { OPTIONS, prefs, loadPrefs, setPref } = require('./prefs');
 
 const TOP = 84; // abas + barra; mesmo valor no ui.css
 const SUSPEND_AFTER = Number(process.env.NAV_SUSPEND_MS) || 10 * 60 * 1000;
@@ -74,7 +74,7 @@ function push() {
       blocked: cur?.blocked || 0,
       blocking: blocker ? blocker.isOn(cur?.url) : false,
       ready: !!blocker, download: downloads.summary(),
-      page: cur?.page || '', theme: prefs.theme,
+      page: cur?.page || '', theme: prefs.theme, color: prefs.color,
     });
   }, 30);
 }
@@ -104,10 +104,13 @@ function placeUi() {
 // O Chromium não desenha páginas totalmente cobertas. A pré-aberta fica com 1 pixel no canto
 // da janela, no tamanho real, para já estar desenhada quando for usada.
 function placePre() {
-  if (!pre) return;
   const { width, height } = win.getContentBounds();
-  win.contentView.addChildView(pre.view);
-  pre.view.setBounds({ x: width - 1, y: height - 1, width, height: Math.max(0, height - TOP) });
+  const list = [...pool.values()].filter((p) => !p.parked);
+  // Cada uma fica com um pixel próprio; a última da lista entra primeiro, por baixo.
+  for (let i = list.length - 1; i >= 0; i--) {
+    win.contentView.addChildView(list[i].view);
+    list[i].view.setBounds({ x: width - 1, y: height - 1 - i, width, height: Math.max(0, height - TOP) });
+  }
 }
 function layout() {
   const { width, height } = win.getContentBounds();
@@ -126,9 +129,9 @@ function layout() {
 // ---------- abas ----------
 function createTab({ url = '', title = '', icon = '', background = false, load = true, after = null, page = '', restored = false } = {}) {
   const tab = {
-    id: nextId++, url, title: title || url || (page ? 'Histórico' : 'Nova aba'), icon, view: null, history: null,
+    id: nextId++, url, title: title || url || (PAGES[page] || 'Nova aba'), icon, view: null, history: null,
     loading: false, error: null, blocked: 0, lastActive: Date.now(),
-    back: [], fwd: [], page, recorded: restored ? url : '', typed: false,
+    likely: 0, back: [], fwd: [], page, recorded: restored ? url : '', typed: false,
   };
   if (!url && !page) preconnect(SEARCH); // nova aba: deixa o buscador conectado
   const at = after ? tabs.indexOf(after) + 1 : tabs.length;
@@ -143,6 +146,7 @@ function activate(id) {
   const tab = tabs.find((t) => t.id === id);
   if (!tab) return;
   const prev = active();
+  if (prev !== tab) dropKind('pagina');
   if (prev) prev.lastActive = Date.now();
   if (prev !== tab) live(prev)?.stopFindInPage('clearSelection');
   activeId = id;
@@ -345,23 +349,41 @@ function adopt(tab, url) {
   wire(tab, wc);
   wc.setAudioMuted(false);
   if (p.landed) landed(tab, p.landed, 200);
+  dropKind('pagina'); dropKind('digitar');
+  if (!wc.isLoading()) wc.send('olhar');
   trim(tab);
   return true;
 }
 
-// Pré-abre, fora da vista, a página que você provavelmente vai abrir.
-let pre = null;
-let preTimer = null;
-let preNext = ''; // já agendada, esperando o atraso
+// Páginas prontas, fora da vista: as que você provavelmente vai abrir. Quantas cabem depende da RAM livre.
+const pool = new Map(); // endereço → página
+const waiting = new Map(); // endereço → agendada, esperando o atraso
+const PRIORITY = { pagina: 0, digitar: 1, mouse: 2 };
 const spaSites = new Set(['https://www.youtube.com', 'https://m.youtube.com', 'https://music.youtube.com']);
-function dropPre() {
-  clearTimeout(preTimer);
-  preNext = '';
-  const p = pre;
-  pre = null;
-  if (!p) return;
+const preOf = (wc) => { for (const p of pool.values()) if (p.view.webContents === wc) return p; return null; };
+function poolLimit() {
+  const free = os.freemem();
+  if (!turbo.on('preabrir') || prefs.speed === 'desligado' || free < 2e9) return 0;
+  if (prefs.speed !== 'maximo' || free < 3e9) return 1;
+  return free > 6e9 ? 6 : 4;
+}
+function drop(p) {
+  clearTimeout(p.timer); clearTimeout(p.parkTimer);
+  if (pool.get(p.url) === p) pool.delete(p.url);
   win.contentView.removeChildView(p.view);
   if (!p.view.webContents.isDestroyed()) p.view.webContents.close();
+}
+function dropKind(kind, keep = new Set()) {
+  for (const [url, w] of waiting) if (w.kind === kind && !keep.has(url)) { clearTimeout(w.timer); waiting.delete(url); }
+  for (const p of [...pool.values()]) if (p.kind === kind && !keep.has(p.url)) drop(p);
+}
+function dropPre() { for (const kind in PRIORITY) dropKind(kind); }
+// Já carregada: congela para não gastar processador enquanto espera.
+function park(p) {
+  if (pool.get(p.url) !== p || p.parked || p.view.webContents.isDestroyed()) return;
+  p.parked = true;
+  p.view.setVisible(false);
+  setFrozen(p.view.webContents, true);
 }
 const inPage = (wc, code) => wc.executeJavaScriptInIsolatedWorld(999, [{ code }]);
 const readStore = (wc) => inPage(wc, 'JSON.stringify(Object.entries(sessionStorage))').catch(() => null);
@@ -374,37 +396,76 @@ async function syncStore(from, p) {
   const set = [...cur].filter(([k, v]) => old.get(k) !== v), del = [...old.keys()].filter((k) => !cur.has(k));
   await Promise.race([inPage(p.view.webContents, `for(const [k,v] of ${JSON.stringify(set)})sessionStorage.setItem(k,v);for(const k of ${JSON.stringify(del)})sessionStorage.removeItem(k)`).catch(() => {}), new Promise((r) => setTimeout(r, 150))]);
 }
-function prerender(url, { delay = 60, referrer = '', from = null } = {}) {
-  if (pre?.url === url || (url && preNext === url) || !turbo.on('preabrir')) return;
-  dropPre();
-  if (!url || !url.startsWith('https:') || isLiveApp(url) || url === active()?.url || os.freemem() < 2e9) return;
-  preNext = url;
-  preTimer = setTimeout(async () => {
+function prerender(url, { delay = 60, referrer = '', from = null, kind = 'mouse' } = {}) {
+  if (!url || !url.startsWith('https:') || isLiveApp(url) || url === active()?.url || !poolLimit()) return;
+  const have = pool.get(url) || waiting.get(url);
+  if (have && PRIORITY[have.kind] >= PRIORITY[kind]) { have.at = Date.now(); return; }
+  if (pool.has(url)) { have.kind = kind; have.at = Date.now(); return; }
+  if (have) clearTimeout(have.timer);
+  if (kind === 'mouse') for (const [u, w] of waiting) if (w.kind === 'mouse') { clearTimeout(w.timer); waiting.delete(u); }
+  const turn = { kind, at: Date.now() };
+  waiting.set(url, turn);
+  turn.timer = setTimeout(async () => {
     // Mesmo site: a página nova precisa da mesma sessão da aba (sessionStorage), como num clique normal.
     let store = null;
     // O link do Google só redireciona para outro site, que não usa a sessão da busca.
     if (from && !isGoto(url) && originOf(from.getURL()) === originOf(url)) {
-      const timer = preTimer;
       store = await readStore(from);
-      if (timer !== preTimer) return;
-      if (quitting || from.isDestroyed() || store === null) { preNext = ''; return; }
+      if (waiting.get(url) !== turn) return;
+      if (quitting || from.isDestroyed() || store === null) { waiting.delete(url); return; }
     }
-    preNext = '';
+    waiting.delete(url);
+    // Sem vaga: sai a menos importante e mais antiga; nunca uma mais importante que esta.
+    while (pool.size >= poolLimit()) {
+      const [worst] = [...pool.values()].sort((a, b) => PRIORITY[a.kind] - PRIORITY[b.kind] || a.at - b.at);
+      if (!worst || PRIORITY[worst.kind] > PRIORITY[kind]) return;
+      drop(worst);
+    }
     const view = takeSpare() || new WebContentsView({ webPreferences: WEB_PREFS });
-    const p = pre = { url, view, store, snapshot: store, landed: '', icon: '', blocked: 0, failed: false };
+    const p = { url, view, kind, at: Date.now(), store, snapshot: store, landed: '', icon: '', blocked: 0, failed: false, parked: false };
+    pool.set(url, p);
     const wc = view.webContents;
     placePre();
     view.setVisible(true);
     wc.setAudioMuted(true);
     // O Google esconde o destino: se era um desses aplicativos, desiste antes de ele abrir.
-    wc.on('did-redirect-navigation', (d) => { if (d.isMainFrame && isLiveApp(d.url)) { p.failed = true; setImmediate(() => { if (pre === p) dropPre(); }); } });
+    wc.on('did-redirect-navigation', (d) => { if (d.isMainFrame && isLiveApp(d.url)) { p.failed = true; setImmediate(() => { if (pool.get(url) === p) drop(p); }); } });
     wc.on('did-navigate', (_e, to, code) => { p.landed = to; if (code >= 400) p.failed = true; });
     wc.on('did-fail-load', (_e, code, _d, _u, main) => { if (main && code !== -3) p.failed = true; });
     wc.on('page-favicon-updated', (_e, icons) => { p.icon = goodIcon(icons); });
+    wc.once('did-stop-loading', () => { p.done = true; p.parkTimer = setTimeout(park, 1500, p); });
+    p.parkTimer = setTimeout(park, 12000, p);
     whenFiltered(wc, () => wc.loadURL(url, referrer ? { httpReferrer: referrer } : {}));
-    preTimer = setTimeout(() => { if (pre === p) dropPre(); }, 45000);
+    p.timer = setTimeout(() => { if (pool.get(url) === p) drop(p); }, kind === 'pagina' ? 180000 : 60000);
   }, delay);
 }
+// O powerMonitor do Electron não percebeu a bateria neste Linux; o sistema informa direto.
+function onBattery() {
+  const dir = '/sys/class/power_supply';
+  const read = (n, f) => { try { return fs.readFileSync(`${dir}/${n}/${f}`, 'utf8').trim(); } catch { return ''; } };
+  try { const mains = fs.readdirSync(dir).filter((n) => read(n, 'type') === 'Mains'); return mains.length > 0 && mains.every((n) => read(n, 'online') === '0'); } catch { return false; }
+}
+// Links mais prováveis da página aberta (os maiores na tela): abre um de cada vez, depois que ela terminou.
+let likelyRun = 0;
+async function openLikely(tab, wc, urls) {
+  const run = ++likelyRun;
+  const still = () => run === likelyRun && tab.id === activeId && live(tab) === wc && !quitting;
+  const slots = Math.min(poolLimit() - 2, onBattery() ? 1 : 4); // na bateria, só o mais provável
+  if (prefs.speed !== 'maximo' || slots < 1 || !turbo.on('pagina') || spaSites.has(originOf(tab.url)) || wc.isCurrentlyAudible()) return;
+  const want = urls.filter((u) => isWebUrl(u) && isLikely(tab.url, u) && u !== tab.url).slice(0, slots);
+  dropKind('pagina', new Set(want));
+  for (const url of want) {
+    if (!still() || (!pool.has(url) && tab.likely >= 12)) return; // teto por página, para quem rola muito
+    if (pool.has(url)) continue;
+    tab.likely++;
+    prerender(url, { delay: 0, referrer: originOf(tab.url) + '/', from: wc, kind: 'pagina' });
+    for (let i = 0; i < 30 && still() && (waiting.has(url) || (pool.has(url) && !pool.get(url).done)); i++) await new Promise((r) => setTimeout(r, 200));
+  }
+}
+ipcMain.on('provaveis', (e, urls) => {
+  const tab = active();
+  if (Array.isArray(urls) && tab && !tab.loading && live(tab) === e.sender && e.senderFrame === e.sender.mainFrame) openLikely(tab, e.sender, urls.slice(0, 12).map(String));
+});
 function linkAhead(tab, wc, url, delay) {
   if (tab.id !== activeId) return;
   preconnect(url);
@@ -416,12 +477,15 @@ ipcMain.on('mira', (e, url) => {
   if (typeof url === 'string' && isWebUrl(url) && live(tab) === e.sender && e.senderFrame === e.sender.mainFrame) linkAhead(tab, e.sender, url, 20);
 });
 function takePre(url) {
-  if (!pre || pre.url !== url) return null;
-  clearTimeout(preTimer);
+  const w = waiting.get(url);
+  if (w) { clearTimeout(w.timer); waiting.delete(url); }
+  const p = pool.get(url);
+  if (!p) return null;
   // store ainda aqui = a página não recebeu a sessão da aba; melhor carregar do jeito normal.
-  if (pre.failed || pre.store || pre.view.webContents.isDestroyed()) { dropPre(); return null; }
-  const p = pre;
-  pre = null;
+  if (p.failed || p.store || p.view.webContents.isDestroyed()) { drop(p); return null; }
+  clearTimeout(p.timer); clearTimeout(p.parkTimer);
+  pool.delete(url);
+  setFrozen(p.view.webContents, false);
   return p;
 }
 const goodIcon = (icons) => icons.find((u) => /^(https:|data:image\/)/.test(u) && u.length < 20000) || '';
@@ -430,7 +494,7 @@ function landed(tab, url, code) {
   const wc = live(tab);
   Object.assign(tab, { url, title: wc.getTitle() || url });
   if (isWebUrl(url) && !isGoto(url) && url !== tab.recorded && !(code >= 400)) {
-    hist.visit(url, tab.typed);
+    if (prefs.keep !== 'nunca') hist.visit(url, tab.typed);
     if (wc.getTitle()) hist.title(url, wc.getTitle());
     if (tab.icon) hist.icon(url, tab.icon);
   }
@@ -459,10 +523,12 @@ function makeDefault() {
   });
 }
 
-function openHistoryPage() {
-  const open = tabs.find((t) => t.page === 'history');
-  if (open) activate(open.id); else createTab({ page: 'history' });
+const PAGES = { history: 'Histórico', settings: 'Configurações' };
+function openPage(page) {
+  const open = tabs.find((t) => t.page === page);
+  if (open) activate(open.id); else createTab({ page });
 }
+const openHistoryPage = () => openPage('history');
 
 function reload(hard) {
   const tab = active();
@@ -501,13 +567,15 @@ function wire(tab, wc) {
   wc.on('did-navigate', (_e, url, code) => {
     if (!mine()) return;
     Object.assign(tab, { error: null, blocked: 0, icon: '' });
+    tab.likely = 0;
+    if (tab.id === activeId) { dropKind('pagina'); dropKind('digitar'); }
     landed(tab, url, code);
     if (tab.id === activeId) layout();
   });
   wc.on('did-navigate-in-page', (_e, url, main) => {
     if (!main || !mine()) return;
     // O site troca de página sozinho, sem carregar outra: pré-abrir ali seria desperdício.
-    if (pre?.url === url) { spaSites.add(originOf(url)); dropPre(); }
+    if (pool.has(url)) { spaSites.add(originOf(url)); dropPre(); }
     landed(tab, url);
   });
   wc.on('page-title-updated', (_e, title) => { if (mine()) { tab.title = title; if (isWebUrl(tab.url)) hist.title(tab.url, title); push(); saveSession(); } });
@@ -521,10 +589,12 @@ function wire(tab, wc) {
     if (!e.isMainFrame) return;
     // Página guardada para o Voltar não navega sozinha: abriria uma segunda cópia do site, escondida.
     if (!mine()) return e.preventDefault();
-    if (pre?.url === e.url && !pre.failed && !pre.store) {
+    const p = pool.get(e.url);
+    if (p && !p.failed && !p.store) {
+      setFrozen(p.view.webContents, false);
       e.preventDefault();
       setImmediate(async () => {
-        await syncStore(wc, pre);
+        await syncStore(wc, p);
         if (!mine() || wc.isDestroyed()) return;
         if (!adopt(tab, e.url)) wc.loadURL(e.url).catch(() => {});
         layout(); if (tab.id === activeId) live(tab)?.focus(); push();
@@ -594,7 +664,7 @@ function shortcut(event, input) {
   const map = {
     'C+t': () => createTab(), 'C+w': () => closeTab(activeId),
     'CS+t': () => { const t = closedTabs.pop(); if (t) createTab(t); },
-    'C+h': () => openHistoryPage(),
+    'C+h': () => openHistoryPage(), 'C+,': () => openPage('settings'), 'CS+delete': () => clearHistoryDialog(),
     'C+l': () => toUi('focus-address'), 'C+f': () => toUi('open-find'),
     'C+r': () => reload(), '+f5': () => reload(), 'CS+r': () => reload(true),
     'C+tab': () => cycle(1), 'CS+tab': () => cycle(-1),
@@ -627,8 +697,16 @@ const commands = {
     push();
   },
   // Mouse parado num atalho ou numa sugestão.
-  hint: (url) => { if (isWebUrl(url)) prerender(url); },
-  removeHistory: (url) => hist.remove(String(url)),
+  hint: (url) => { if (isWebUrl(url) && isSafeVisit(url)) prerender(url); },
+  removeHistory: (urls) => { for (const url of [urls].flat().slice(0, 1000)) hist.remove(String(url)); },
+  setting: ({ name, value } = {}) => {
+    if (name === 'dns' && Object.hasOwn(DNS, value)) { prefs.dnsEscolhido = true; setPref('dns', value); applyDns(); }
+    else if (Object.hasOwn(OPTIONS, name) && OPTIONS[name].includes(value)) setPref(name, value);
+    if (name === 'speed') dropPre();
+    push();
+  },
+  settingsPage: () => openPage('settings'),
+  restoreSites: () => { setPref('hiddenSites', []); push(); },
   // Enquanto as sugestões estão abertas, a interface fica por cima da página.
   overlay: (open) => {
     overlay = Math.max(0, Number(open) || 0);
@@ -640,24 +718,13 @@ const commands = {
     { label: 'Nova aba', accelerator: 'Ctrl+T', click: () => createTab() },
     { label: 'Reabrir aba fechada', accelerator: 'Ctrl+Shift+T', enabled: closedTabs.length > 0, click: () => createTab(closedTabs.pop()) },
     { label: 'Histórico', accelerator: 'Ctrl+H', click: openHistoryPage },
+    { label: 'Configurações e temas', accelerator: 'Ctrl+,', click: () => openPage('settings') },
     { label: 'Localizar na página', accelerator: 'Ctrl+F', enabled: !!active()?.url, click: () => toUi('open-find') },
     { type: 'separator' },
     { label: 'Aumentar zoom', accelerator: 'Ctrl+Plus', click: () => zoom(0.5) },
     { label: 'Diminuir zoom', accelerator: 'Ctrl+-', click: () => zoom(-0.5) },
     { label: 'Tamanho normal', accelerator: 'Ctrl+0', click: () => zoom(0) },
     { type: 'separator' },
-    { label: 'Aparência', submenu: [
-      ...[['dark', 'Tema escuro'], ['light', 'Tema claro'], ['system', 'Igual ao sistema']].map(([value, label]) => (
-        { label, type: 'radio', checked: prefs.theme === value, click: () => { setPref('theme', value); push(); } })),
-      { type: 'separator' },
-      { label: 'Escurecer todos os sites (vale ao reabrir)', type: 'checkbox', checked: prefs.forceDark, click: (i) => setPref('forceDark', i.checked) },
-    ] },
-    { label: 'Nova aba', submenu: [
-      { label: 'Mostrar sites mais visitados', type: 'checkbox', checked: prefs.showSites, click: (i) => { setPref('showSites', i.checked); push(); } },
-      { label: 'Trazer de volta os sites removidos', enabled: prefs.hiddenSites.length > 0, click: () => { setPref('hiddenSites', []); push(); } },
-    ] },
-    { label: 'DNS', submenu: Object.entries(DNS).map(([id, [label]]) => (
-      { label, type: 'radio', checked: prefs.dns === id, click: () => { prefs.dnsEscolhido = true; setPref('dns', id); applyDns(); } })) },
     { label: 'Tela cheia', accelerator: 'F11', type: 'checkbox', checked: win.isFullScreen(), click: () => win.setFullScreen(!win.isFullScreen()) },
     { label: 'Instalar no menu do sistema', visible: !!installer.pending(), click: () => installer.run(win) },
     { label: 'Tornar navegador padrão', visible: process.platform === 'linux', click: makeDefault },
@@ -689,24 +756,69 @@ ipcMain.on('cmd', (e, name, arg) => {
   if (e.sender === ui?.webContents && Object.hasOwn(commands, name)) commands[name](arg);
 });
 ipcMain.on('sessao', (e) => {
-  const p = pre;
-  const mine = p && e.sender === p.view.webContents && e.senderFrame === e.sender.mainFrame && originOf(e.senderFrame?.url) === originOf(p.url);
+  const p = preOf(e.sender);
+  const mine = p && e.senderFrame === e.sender.mainFrame && originOf(e.senderFrame?.url) === originOf(p.url);
   e.returnValue = mine ? p.store : null;
   if (mine) p.store = null;
 });
+// Abre escondidas as páginas das sugestões, a mais provável primeiro.
+function typedAhead(urls, sure, replace = true) {
+  const list = sure ? [...new Set(urls.filter((u) => u && isSafeVisit(u)))].slice(0, Math.max(1, poolLimit() - 1)) : [];
+  if (replace) dropKind('digitar', new Set(list));
+  list.forEach((url, i) => prerender(url, { kind: 'digitar', delay: i || !replace ? 150 + 120 * i : 60 }));
+}
+// Previsões do Google. Não envia o que parece endereço completo, e-mail, senha ou documento.
+const canAsk = (t) => t.length >= 2 && t.length <= 60 && !/[@/\\]|https?:|\d{5,}/i.test(t) && !(/\d/.test(t) && /[A-Z]/.test(t) && !/\s/.test(t));
+const asked = new Map();
+async function askGoogle(t) {
+  if (asked.has(t)) return asked.get(t);
+  const none = { sites: [], searches: [] };
+  try {
+    const res = await session.fromPartition('sugestoes').fetch(`https://suggestqueries.google.com/complete/search?client=chrome&hl=pt-BR&q=${encodeURIComponent(t)}`, { credentials: 'omit', signal: AbortSignal.timeout(1500) });
+    if (!res.ok) return none;
+    const type = /charset=([\w-]+)/i.exec(res.headers.get('content-type') || '')?.[1] || 'utf-8';
+    const [, texts, names, , info] = JSON.parse(new TextDecoder(type).decode(await res.arrayBuffer()));
+    const kinds = info?.['google:suggesttype'] || [], out = { sites: [], searches: [] };
+    texts.forEach((x, i) => {
+      if (typeof x !== 'string') return;
+      if (kinds[i] === 'NAVIGATION') { if (isWebUrl(x)) out.sites.push({ kind: 'site', title: String(names?.[i] || originOf(x)).slice(0, 80), url: new URL(x).href, host: new URL(x).host.replace(/^www\./, '') }); }
+      else if (x.toLowerCase() !== t.toLowerCase()) out.searches.push({ kind: 'search', title: x.slice(0, 120), url: '' });
+    });
+    out.sites.splice(2); out.searches.splice(4);
+    if (asked.size > 300) asked.clear();
+    asked.set(t, out);
+    return out;
+  } catch { return none; }
+}
+async function clearHistoryDialog() {
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'warning', message: 'Apagar o histórico de quando?', detail: 'Isso não pode ser desfeito. Logins e abas abertas continuam.',
+    buttons: ['Cancelar', 'Última hora', 'Hoje', 'Últimos 7 dias', 'Tudo'], defaultId: 0, cancelId: 0,
+  });
+  if (response === 1) hist.removeSince(Date.now() - 3600000);
+  if (response === 2) hist.removeSince(new Date().setHours(0, 0, 0, 0));
+  if (response === 3) hist.removeSince(Date.now() - 7 * 86400000);
+  if (response === 4) hist.clear();
+}
 const queries = {
   suggest: (text) => {
-    text = String(text).slice(0, 500);
-    const app = named(text);
-    const best = app ? null : hist.complete(text) || popular(text);
-    preconnect(app ? app.url : best ? best.origin : toUrl(text));
-    const size = text.trim().length;
-    const sure = best && (best.visits >= 5 || size >= 2);
-    prerender(sure ? best.origin + '/' : '');
-    const t = text.trim();
-    if (!t) return { best, app, items: [] };
-    const items = hist.match(text).filter((it) => it.url !== app?.url).slice(0, 4);
-    return { best, items: [...(app ? [{ ...app, kind: 'app' }] : []), ...items, { kind: 'search', title: t, url: '' }] };
+    const t = String(text).slice(0, 500).trim();
+    const app = named(t);
+    const best = app ? null : hist.complete(t) || popular(t);
+    preconnect(app ? app.url : best ? best.origin : toUrl(t));
+    if (!t) { dropKind('digitar'); return { best, app, items: [] }; }
+    const seen = hist.match(t).filter((it) => it.url !== app?.url).slice(0, 4);
+    const known = guesses(t).filter((g) => g.url !== app?.url && !seen.some((it) => it.url === g.url));
+    const items = [...(app ? [{ ...app, kind: 'app' }] : []), ...seen, ...known];
+    typedAhead([best && best.origin + '/', ...items.map((it) => it.url)], t.length >= 2 || best?.visits >= 5);
+    return { best, items: [...items, { kind: 'search', title: t, url: '' }], more: prefs.suggestions && canAsk(t) };
+  },
+  previsoes: async (text) => {
+    const t = String(text).slice(0, 80).trim();
+    if (!prefs.suggestions || !canAsk(t)) return { sites: [], searches: [] };
+    const r = await askGoogle(t);
+    typedAhead(r.sites.map((it) => it.url), true, false);
+    return r;
   },
   top: () => {
     if (!prefs.showSites) return [];
@@ -715,14 +827,30 @@ const queries = {
     const extra = STARTERS.filter(([, url]) => !seen.some((it) => it.url === url)).map(([title, url]) => ({ title, url, icon: '' }));
     return [...seen, ...extra].filter(shown).slice(0, 8);
   },
-  history: (text) => hist.list(String(text)),
-  clearHistory: async () => {
-    const { response } = await dialog.showMessageBox(win, {
-      type: 'warning', message: 'Apagar todo o histórico?', detail: 'Isso não pode ser desfeito. Logins e abas abertas continuam.',
-      buttons: ['Cancelar', 'Apagar'], defaultId: 0, cancelId: 0,
-    });
-    if (response === 1) hist.clear();
+  history: (q = {}) => {
+    const days = { hoje: 0, semana: 6, mes: 29 }[q.period];
+    const since = days === undefined ? 0 : new Date().setHours(0, 0, 0, 0) - days * 86400000;
+    const skip = Math.max(0, Math.trunc(q.skip) || 0);
+    const text = String(q.text || '').slice(0, 200);
+    return q.view === 'sites' ? hist.sites({ text, since, skip }) : hist.list({ text, since, skip, host: String(q.host || '') });
   },
+  removeSite: async (host) => {
+    const { response } = await dialog.showMessageBox(win, { type: 'question', message: `Apagar o histórico de ${host}?`, detail: 'Isso não pode ser desfeito. O login no site continua.', buttons: ['Cancelar', 'Apagar'], defaultId: 0, cancelId: 0 });
+    if (response === 1) hist.removeSite(String(host));
+  },
+  settings: () => ({ ...Object.fromEntries(Object.keys(OPTIONS).map((k) => [k, prefs[k]])), dns: prefs.dns, dnsList: Object.entries(DNS).map(([id, [label]]) => [id, label]), hidden: prefs.hiddenSites.length, version: app.getVersion() }),
+  clearData: async () => {
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'warning', message: 'Limpar cookies e dados dos sites?', detail: 'Você vai sair de todas as contas, inclusive Google e WhatsApp. O histórico continua. Isso não pode ser desfeito.',
+      buttons: ['Cancelar', 'Limpar'], defaultId: 0, cancelId: 0,
+    });
+    if (response !== 1) return false;
+    dropPre();
+    const web = session.fromPartition('persist:web');
+    await web.clearStorageData(); await web.clearCache();
+    return true;
+  },
+  clearHistory: () => clearHistoryDialog(),
 };
 ipcMain.handle('query', (e, name, arg) => (e.sender === ui?.webContents && Object.hasOwn(queries, name) ? queries[name](arg) : null));
 
@@ -736,7 +864,7 @@ function setupPermissions(ses) {
   ses.setPermissionCheckHandler((_wc, perm, origin) =>
     AUTO_ALLOW.has(perm) || decisions.get(`${originOf(origin)} ${perm}`) === true);
   ses.setPermissionRequestHandler(async (wc, perm, cb, details) => {
-    if (wc && wc === pre?.view.webContents) return cb(false);
+    if (wc && preOf(wc)) return cb(false);
     if (AUTO_ALLOW.has(perm)) return cb(true);
     if (!ASK[perm]) return cb(false);
     const origin = originOf(details.securityOrigin || details.requestingUrl);
@@ -774,7 +902,8 @@ function answerLogin(user, password) {
 }
 app.on('login', (e, wc, details, info, reply) => {
   e.preventDefault();
-  if (wc && wc === pre?.view.webContents) { pre.failed = true; return reply(); }
+  const hidden = wc && preOf(wc);
+  if (hidden) { hidden.failed = true; return reply(); }
   const tab = tabs.find((t) => live(t) === wc);
   logins.push({ tab, reply, proxy: info.isProxy, host: `${info.host}${[80, 443].includes(info.port) ? '' : ':' + info.port}`, safe: details.url.startsWith('https:') || /^(localhost|127\.0\.0\.1)$/.test(info.host) });
   wc?.once('destroyed', () => { const i = logins.findIndex((l) => l.reply === reply); if (i >= 0) { logins.splice(i, 1); if (!quitting) showLogin(); } });
@@ -788,7 +917,7 @@ app.on('web-contents-created', (_e, wc) => {
   });
   wc.on('will-attach-webview', (e) => e.preventDefault());
   wc.setWindowOpenHandler(({ url, disposition }) => {
-    if (wc === ui?.webContents || wc === pre?.view.webContents) return { action: 'deny' };
+    if (wc === ui?.webContents || preOf(wc)) return { action: 'deny' };
     // Popups de verdade (login com Google etc.) precisam manter a ligação com a página.
     if (disposition === 'new-window' && (isWebUrl(url) || url === 'about:blank')) {
       return { action: 'allow', overrideBrowserWindowOptions: { parent: win, width: 520, height: 680, autoHideMenuBar: true, webPreferences: WEB_PREFS } };
@@ -851,13 +980,16 @@ app.whenReady().then(async () => {
   web.setSpellCheckerLanguages(['pt-BR', 'en-US']);
   setupPermissions(web);
   web.on('will-download', (e, item, wc) => {
-    if (wc && wc === pre?.view.webContents) { pre.failed = true; return e.preventDefault(); }
+    const hidden = wc && preOf(wc);
+    if (hidden) { hidden.failed = true; return e.preventDefault(); }
     downloads.add(item, push);
     // Aba aberta só para o download: não deixa uma página vazia para trás.
     const tab = tabs.find((t) => live(t) === wc);
     if (tab && !wc.getURL() && tabs.length > 1) setImmediate(() => closeTab(tab.id));
   });
   hist = openHistory();
+  if (+prefs.keep) hist.removeBefore(Date.now() - prefs.keep * 86400000);
+  if (prefs.keep === 'sair') hist.clear(); // caso a última saída não tenha sido normal
   web.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'page-preload.js') });
   // O DNS do Chromium avisa quais sites aceitam HTTP/3 já na primeira visita.
   if (turbo.on('dns')) applyDns();
@@ -876,7 +1008,7 @@ app.whenReady().then(async () => {
     if (n && dialog.showMessageBoxSync(win, { type: 'question', message: n > 1 ? `${n} downloads ainda não terminaram` : 'Um download ainda não terminou', detail: 'Fechar agora cancela.', buttons: ['Continuar baixando', 'Fechar mesmo assim'], defaultId: 0, cancelId: 0 }) === 0) return e.preventDefault();
     quitting = true; writeSession(); dropPre(); if (spare) spare.webContents.close(); });
   win.on('closed', () => app.quit());
-  app.on('will-quit', () => hist.close());
+  app.on('will-quit', () => { if (prefs.keep === 'sair') hist.clear(); hist.close(); });
   layout();
   const uiReady = ui.webContents.loadFile(path.join(__dirname, 'ui/index.html'));
 
@@ -884,7 +1016,8 @@ app.whenReady().then(async () => {
     onUpload: (wc) => uploads.set(wc, Date.now()),
     onBlocked: (wc) => {
       const tab = tabs.find((t) => live(t) === wc);
-      if (wc === pre?.view.webContents) pre.blocked++;
+      const hidden = preOf(wc);
+      if (hidden) hidden.blocked++;
       if (tab) { tab.blocked++; if (tab.id === activeId) push(); }
     },
   }).then((b) => { blocker = b; push(); }).catch((e) => console.error('Bloqueador indisponível:', e.message));

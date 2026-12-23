@@ -44,6 +44,28 @@ if (!off.includes('mira') && process.isMainFrame && location.protocol === 'https
   }, { passive: true, capture: true });
 }
 
+// Conta quais links estão em destaque na tela. O main.js decide quais podem ser abertos antes do clique.
+if (!off.includes('pagina') && process.isMainFrame && location.protocol === 'https:') {
+  let timer = 0, sent = '';
+  const look = () => {
+    if (document.visibilityState !== 'visible') return;
+    const best = new Map(), links = document.links;
+    for (let i = 0; i < links.length && i < 1500; i++) {
+      const a = links[i], r = a.getBoundingClientRect();
+      const w = Math.min(r.right, innerWidth) - Math.max(r.left, 0), h = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
+      if (w < 40 || h < 12 || typeof a.href !== 'string' || !a.href.startsWith('https:')) continue;
+      const score = Math.min(w * h, 150000) * (a.querySelector('h1,h2,h3') || a.closest('h1,h2,h3') ? 3 : 1) * (a.closest('nav,footer,aside') ? 0.3 : 1);
+      if (score > (best.get(a.href) || 0)) best.set(a.href, score);
+    }
+    const urls = [...best].sort((x, y) => y[1] - x[1]).slice(0, 12).map(([u]) => u);
+    if (urls.length && urls.join() !== sent) { sent = urls.join(); ipcRenderer.send('provaveis', urls); }
+  };
+  const soon = (ms) => { clearTimeout(timer); timer = setTimeout(() => requestIdleCallback(look, { timeout: 1500 }), ms); };
+  if (document.readyState === 'complete') soon(500); else addEventListener('load', () => soon(500));
+  addEventListener('scroll', () => soon(600), { passive: true });
+  ipcRenderer.on('olhar', () => { sent = ''; soon(500); });
+}
+
 // Ao parar o mouse num link do mesmo site, busca a página antes do clique.
 // Links com parâmetros ou que parecem executar ações ficam de fora.
 if (!off.includes('prebusca') && process.isMainFrame && /^https?:$/.test(location.protocol)) {

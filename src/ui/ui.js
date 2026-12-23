@@ -34,10 +34,13 @@ nav.on('state', (s) => {
   $('download').className = d?.busy ? 'busy' : '';
   if (d) { $('dname').textContent = d.name; $('dstatus').textContent = d.status; }
 
+  document.body.dataset.color = s.color;
+  $('settings').hidden = s.page !== 'settings';
+  if (s.page === 'settings' && (changedTab || $('settings').childElementCount === 0)) drawSettings();
   $('start').hidden = !!s.error || !!s.page;
   $('history').hidden = s.page !== 'history';
   if ((changedTab || s.sites !== shownSites) && !s.url && !s.page) { shownSites = s.sites; drawTop(); }
-  if (changedTab && s.page === 'history') { $('hsearch').value = ''; drawHistory(); $('hsearch').focus(); }
+  if (changedTab && s.page === 'history') { $('hsearch').value = ''; hq.host = ''; drawHistory(); $('hsearch').focus(); }
   $('error').hidden = !s.error;
   if (s.error) { $('errurl').textContent = s.url; $('errdesc').textContent = `${s.error.desc} (${s.error.code})`; }
   drawTabs(s);
@@ -140,19 +143,16 @@ function pick(i) {
   if (items[i]) address.value = items[i].url || items[i].title;
 }
 function open(it) { if (it.kind === 'search') nav.cmd('search', it.title); else nav.cmd('openUrl', it.url); }
-address.oninput = async (e) => {
-  editing = true; picked = -1;
-  const text = address.value;
-  const deleting = e.inputType?.startsWith('delete');
-  const r = await nav.ask('suggest', text);
-  if (!editing || address.value !== text) return; // já digitou outra coisa
-  if (r.best && !deleting && address.selectionStart === text.length) {
-    const typed = text.toLowerCase().replace(/^(https?:\/\/)?(www\.)?/, '');
-    const rest = r.best.host.slice(typed.length);
-    if (rest) { address.value = text + rest; address.setSelectionRange(text.length, text.length + rest.length, 'backward'); }
-  }
-  items = r.items;
-  if (!items.length) return closeSuggest();
+let completed = null; // completado com um site que ainda não conhecemos: guarda o endereço certo
+function fill(text, host) {
+  const typed = text.toLowerCase().replace(/^(https?:\/\/)?(www\.)?/, '');
+  if (!typed || !host.startsWith(typed) || host === typed) return false;
+  const rest = host.slice(typed.length);
+  address.value = text + rest;
+  address.setSelectionRange(text.length, text.length + rest.length, 'backward');
+  return true;
+}
+function drawSuggest() {
   $('suggest').replaceChildren(...items.map((it) => {
     const el = row(it);
     el.setAttribute('role', 'option');
@@ -164,6 +164,33 @@ address.oninput = async (e) => {
   if (items[0].kind === 'app') $('suggest').children[0].setAttribute('aria-selected', 'true');
   $('suggest').hidden = false;
   nav.cmd('overlay', $('suggest').offsetHeight);
+}
+let typing = 0;
+address.oninput = async (e) => {
+  editing = true; picked = -1; completed = null;
+  const turn = ++typing, text = address.value;
+  const deleting = e.inputType?.startsWith('delete');
+  const r = await nav.ask('suggest', text);
+  if (!editing || turn !== typing) return; // já digitou outra coisa
+  const atEnd = () => !deleting && address.selectionStart === text.length;
+  const filled = r.best && atEnd() && fill(text, r.best.host);
+  items = r.items;
+  if (!items.length) return closeSuggest();
+  drawSuggest();
+  if (!r.more) return;
+  await new Promise((go) => setTimeout(go, 90));
+  if (turn !== typing) return;
+  const g = await nav.ask('previsoes', text);
+  if (!editing || turn !== typing || picked >= 0) return; // já está escolhendo com as setas
+  const site = (u) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+  const sites = g.sites.filter((n) => !items.some((it) => it.url && site(it.url) === site(n.url)));
+  const at = items.findIndex((it) => it.kind === 'search');
+  items = [...items.slice(0, at), ...sites, items[at], ...g.searches].slice(0, 9);
+  if (!r.best && !filled && items[0].kind !== 'app' && address.value === text && atEnd()) {
+    const hit = g.sites.find((it) => new URL(it.url).pathname === '/' && fill(text, it.host));
+    if (hit) completed = { text: address.value, url: hit.url };
+  }
+  drawSuggest();
 };
 
 function drawTop() {
@@ -184,27 +211,93 @@ function drawTop() {
     }));
   });
 }
-async function drawHistory() {
-  const list = await nav.ask('history', $('hsearch').value);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+// ---------- histórico ----------
+const hq = { view: 'paginas', period: 'tudo', host: '' };
+const chosen = new Set();
+let hrun = 0;
+function drawPicked() { $('hpicked').hidden = !chosen.size; $('hpicked').textContent = `Apagar ${chosen.size} selecionada${chosen.size > 1 ? 's' : ''}`; }
+async function drawHistory(more = false) {
+  const run = ++hrun, box = $('hlist');
+  if (more !== true) { chosen.clear(); drawPicked(); }
+  for (const [id, key] of [['hview', 'view'], ['hperiod', 'period']]) for (const b of $(id).children) b.setAttribute('aria-pressed', String(b.dataset.v === hq[key]));
+  $('hhost').hidden = !hq.host; $('hhost').textContent = `Só ${hq.host}  ×`;
+  const skip = more === true ? box.querySelectorAll('.line').length : 0;
+  const list = await nav.ask('history', { ...hq, text: $('hsearch').value, skip });
+  if (run !== hrun) return;
   const out = [];
-  let day = '';
+  let day = skip ? [...box.querySelectorAll('h2')].at(-1)?.textContent : '';
   for (const it of list) {
     const when = new Date(it.last);
+    const del = el('button', {}, cross());
+    if (hq.view === 'sites') {
+      const open = row({ title: it.host, url: '', icon: it.icon });
+      open.tabIndex = 0; open.lastChild.textContent = `${it.visits} visita${it.visits > 1 ? 's' : ''} em ${it.pages} página${it.pages > 1 ? 's' : ''}`;
+      open.onclick = () => { hq.host = it.host; hq.view = 'paginas'; $('hsearch').value = ''; drawHistory(); };
+      del.setAttribute('aria-label', `Apagar o histórico de ${it.host}`);
+      del.onclick = () => nav.ask('removeSite', it.host).then(() => drawHistory());
+      out.push(el('div', { className: 'line' }, open, del));
+      continue;
+    }
     const d = when.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-    if (d !== day) { const h = document.createElement('h2'); h.textContent = day = d; out.push(h); }
-    const line = document.createElement('div'), open = row(it), time = document.createElement('time'), del = document.createElement('button');
-    line.className = 'line'; open.tabIndex = 0;
-    time.textContent = when.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    open.prepend(time); open.onclick = () => nav.cmd('openUrl', it.url);
-    del.append(cross()); del.setAttribute('aria-label', 'Remover do histórico');
-    del.onclick = () => { nav.cmd('removeHistory', it.url); drawHistory(); };
-    line.append(open, del); out.push(line);
+    if (d !== day) out.push(el('h2', { textContent: day = d }));
+    const open = row(it), check = el('input', { type: 'checkbox' });
+    check.setAttribute('aria-label', `Selecionar ${it.title || it.url}`);
+    check.onchange = () => { if (check.checked) chosen.add(it.url); else chosen.delete(it.url); drawPicked(); };
+    open.tabIndex = 0; open.onclick = () => nav.cmd('openUrl', it.url);
+    open.prepend(el('time', { textContent: when.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }));
+    const line = el('div', { className: 'line' }, check, open, del);
+    del.setAttribute('aria-label', 'Remover do histórico');
+    del.onclick = () => { nav.cmd('removeHistory', it.url); chosen.delete(it.url); drawPicked(); line.remove(); };
+    out.push(line);
   }
-  if (!out.length) { const p = document.createElement('p'); p.textContent = 'Nada por aqui.'; out.push(p); }
-  $('hlist').replaceChildren(...out);
+  if (!out.length && !skip) out.push(el('p', { textContent: 'Nada por aqui.' }));
+  if (list.length === 200) out.push(el('button', { id: 'hmore', textContent: 'Mostrar mais', onclick: () => drawHistory(true) }));
+  if (skip) { $('hmore')?.remove(); box.append(...out); } else { box.replaceChildren(...out); box.scrollTop = 0; }
 }
-$('hsearch').oninput = drawHistory;
-$('hclear').onclick = () => nav.ask('clearHistory').then(drawHistory);
+for (const [id, key] of [['hview', 'view'], ['hperiod', 'period']]) $(id).onclick = (e) => { const v = e.target.dataset.v; if (v) { hq[key] = v; if (v === 'sites') hq.host = ''; drawHistory(); } };
+$('hhost').onclick = () => { hq.host = ''; drawHistory(); };
+$('hpicked').onclick = () => { nav.cmd('removeHistory', [...chosen]); drawHistory(); };
+$('hsearch').oninput = () => drawHistory();
+$('hclear').onclick = () => nav.ask('clearHistory').then(() => drawHistory());
+
+// ---------- configurações ----------
+async function drawSettings() {
+  const v = await nav.ask('settings');
+  const set = (name, value) => { nav.cmd('setting', { name, value }); v[name] = value; };
+  const line = (title, note, control) => el('div', { className: 'option' }, el('div', {}, el('b', { textContent: title }), el('small', { textContent: note })), control);
+  const pickOne = (name, list, label) => {
+    const box = el('div', { className: name === 'color' ? 'colors' : 'choice' });
+    const mark = () => { for (const b of box.children) b.setAttribute('aria-pressed', String(b.dataset.v === v[name])); };
+    for (const [id, text] of list) {
+      const b = el('button', { textContent: name === 'color' ? '' : text, title: text, onclick: () => { set(name, id); mark(); } });
+      b.dataset.v = id; b.setAttribute('aria-label', text); box.append(b);
+    }
+    box.setAttribute('aria-label', label); mark();
+    return box;
+  };
+  const menu = (name, list, label) => { const m = el('select', { onchange: () => set(name, m.value) }, ...list.map(([id, text]) => el('option', { value: id, textContent: text }))); m.value = v[name]; m.setAttribute('aria-label', label); return m; };
+  const check = (name, label) => { const c = el('input', { type: 'checkbox', checked: v[name], onchange: () => set(name, c.checked) }); c.setAttribute('aria-label', label); return c; };
+  const button = (text, fn) => el('button', { textContent: text, onclick: fn });
+  $('settings').replaceChildren(
+    el('h1', { textContent: 'Configurações' }),
+    el('h2', { textContent: 'Aparência' }),
+    line('Modo', 'Vale também para os sites que têm versão escura', pickOne('theme', [['dark', 'Escuro'], ['light', 'Claro'], ['system', 'Do sistema']], 'Modo')),
+    line('Cor do tema', 'Muda na hora', pickOne('color', [['areia', 'Areia'], ['oceano', 'Oceano'], ['floresta', 'Floresta'], ['vinho', 'Vinho'], ['violeta', 'Violeta'], ['grafite', 'Grafite'], ['preto', 'Contraste']], 'Cor do tema')),
+    line('Escurecer todos os sites', 'Alguns podem ficar estranhos. Vale ao reabrir o navegador', check('forceDark', 'Escurecer todos os sites')),
+    line('Sites mais visitados na nova aba', '', check('showSites', 'Sites mais visitados na nova aba')),
+    ...(v.hidden ? [line('Sites removidos da nova aba', `${v.hidden} no total`, button('Trazer de volta', () => { nav.cmd('restoreSites'); setTimeout(drawSettings, 50); }))] : []),
+    el('h2', { textContent: 'Velocidade' }),
+    line('Páginas prontas antes do clique', 'Máximo abre várias e usa mais RAM e internet. Equilibrado abre uma por vez', pickOne('speed', [['maximo', 'Máximo'], ['equilibrado', 'Equilibrado'], ['desligado', 'Desligado']], 'Páginas prontas antes do clique')),
+    line('Previsões do Google', 'Envia ao Google o que você digita na barra, para sugerir sites e pesquisas', check('suggestions', 'Previsões do Google')),
+    line('DNS', '', menu('dns', v.dnsList, 'DNS')),
+    el('h2', { textContent: 'Histórico e privacidade' }),
+    line('Guardar histórico', 'Prazos novos apagam o que for mais antigo na próxima abertura', menu('keep', [['sempre', 'Sempre'], ['90', 'Por 90 dias'], ['30', 'Por 30 dias'], ['7', 'Por 7 dias'], ['sair', 'Apagar tudo ao fechar'], ['nunca', 'Não guardar novas visitas']], 'Guardar histórico')),
+    line('Apagar histórico', 'Escolha o período', button('Apagar…', () => nav.ask('clearHistory'))),
+    line('Cookies e dados dos sites', 'Sai de todas as contas', button('Limpar…', async (e) => { const b = e.target; if (await nav.ask('clearData')) b.textContent = 'Limpo'; })),
+    el('p', { textContent: `Falcon ${v.version}` }),
+  );
+}
 $('min').onclick = () => nav.cmd('minimize');
 $('quit').onclick = () => nav.cmd('quit');
 $('menu').onclick = () => nav.cmd('menu');
@@ -216,7 +309,7 @@ address.onkeydown = (e) => {
     pick((picked + (e.key === 'ArrowDown' ? 1 : picked < 0 ? 0 : -1) + items.length) % items.length);
   }
   if (e.key === 'Escape') { editing = false; closeSuggest(); address.value = state.url; address.select(); } };
-$('go').onsubmit = (e) => { e.preventDefault(); const text = address.value, it = items[picked]; editing = false; closeSuggest(); if (it) open(it); else nav.cmd('navigate', text); };
+$('go').onsubmit = (e) => { e.preventDefault(); const text = address.value, it = items[picked]; editing = false; closeSuggest(); if (it) open(it); else if (completed?.text === text) nav.cmd('openUrl', completed.url); else nav.cmd('navigate', text); };
 nav.on('focus-address', () => { address.focus(); address.select(); });
 
 const findText = $('findtext');

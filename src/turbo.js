@@ -1,5 +1,5 @@
 'use strict';
-// Otimizações. NAV_OFF=cache,aquecer,dns,preconexao,preabrir,mira,prebusca,vulkan,congelar,filtrohtml,semfiltro,observador,bloqueio,av1 desliga itens para comparar.
+// Otimizações. NAV_OFF=cache,aquecer,dns,preconexao,preabrir,mira,pagina,prebusca,vulkan,congelar,filtrohtml,semfiltro,observador,bloqueio,av1 desliga itens para comparar.
 const { app } = require('electron');
 const crypto = require('node:crypto');
 const fs = require('node:fs');

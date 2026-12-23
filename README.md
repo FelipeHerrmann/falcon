@@ -14,17 +14,20 @@ Funciona em Linux de 64 bits (x86_64). Foi testado no Linux Mint com XFCE.
 
 - Bloqueador de anúncios e rastreadores. Se um site quebrar, clique no escudo para desligar só nele.
 - Abas paradas congelam e depois saem da memória. Voltam ao clicar, ou antes, ao passar o mouse.
-- Páginas que começam a carregar quando o mouse vai em direção ao link.
-- Histórico, autocompletar, downloads, busca na página e modo escuro.
+- Páginas prontas antes do clique: os links em maior destaque, os que o mouse procura e os endereços que você está digitando.
+- Autocompletar com o seu histórico, centenas de sites conhecidos e previsões do Google.
+- Sete cores de tema, nos modos claro e escuro.
+- Histórico por data ou por site, com prazo para apagar, downloads e busca na página.
 - Vídeo decodificado pela placa de vídeo, quando ela aceita. O YouTube abre em H.264; `NAV_VIDEO=av1` troca para AV1.
 
-Atalhos: `Ctrl+T` nova aba, `Ctrl+H` histórico, `Ctrl+F` busca, `F11` sai da tela cheia. Para fechar, leve o mouse ao canto superior direito.
+Atalhos: `Ctrl+T` nova aba, `Ctrl+H` histórico, `Ctrl+,` configurações, `Ctrl+F` busca, `F11` sai da tela cheia. Para fechar, leve o mouse ao canto superior direito.
 
 ## O que você precisa saber
 
 - **Não se atualiza sozinho.** As correções de segurança do Chromium só chegam com uma versão nova do Falcon. Para banco e contas importantes, prefira um navegador que se atualize.
 - **Não tem** extensões, senhas salvas nem sincronização. Sites com DRM, como a Netflix, não funcionam.
-- **Pré-abertura:** um site pode ser acessado quando você passa o mouse, antes do clique. Bancos, e-mail e links que parecem comprar, sair ou apagar ficam de fora. `NAV_OFF=preabrir,mira,prebusca` desliga.
+- **Pré-abertura:** um site pode ser acessado sem você clicar, o que gasta mais RAM e internet. Na bateria ele adianta menos. Bancos, e-mail e links que parecem comprar, sair ou apagar ficam de fora. Dá para reduzir ou desligar em **Menu > Configurações e temas**.
+- **Previsões do Google:** o que você digita na barra é enviado ao Google para receber sugestões, sem os cookies da sua conta. Endereços completos, e-mails, números longos e textos com cara de senha não são enviados. Dá para desligar nas configurações.
 - **Seus dados** ficam só no computador, em `~/.config/navegador-leve` (nome interno do projeto).
 
 ### "Este sistema bloqueia a proteção do navegador"
