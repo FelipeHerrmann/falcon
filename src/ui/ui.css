@@ -93,6 +93,7 @@ body[data-large=true] #max .shrink { display: block; }
 #tabs { display: flex; gap: 2px; min-width: 0; }
 .tab { display: flex; align-items: center; gap: 8px; flex: 0 1 220px; width: 220px; min-width: 34px; height: calc(var(--row) * .8); font-size: clamp(10.5px, calc(var(--row) * .325), 16px); padding: 0 5px 0 11px; border-radius: min(9px, calc(var(--row) * .23)); overflow: hidden; color: var(--dim); }
 .tab:hover { background: var(--field); }
+.tab.tearing { opacity: .55; outline: 1px dashed var(--accent); outline-offset: -1px; }
 .tab[aria-selected=true] { background: var(--bg); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
 .tab.suspended { opacity: .55; }
 .tab img { width: 15px; height: 15px; flex: none; border-radius: 3px; }

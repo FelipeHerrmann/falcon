@@ -60,6 +60,9 @@ nav.on('state', (s) => {
   $('error').hidden = !s.error;
   if (s.error) { $('errurl').textContent = s.url; $('errdesc').textContent = `${s.error.desc} (${s.error.code})`; }
   drawTabs(s);
+  // Com mais de uma janela, o X fecha só esta.
+  const bye = s.many ? 'Fechar esta janela' : 'Fechar o navegador';
+  if ($('quit').title !== bye) { $('quit').title = bye; $('quit').setAttribute('aria-label', bye); }
 });
 
 // ---------- cores ----------
@@ -143,7 +146,12 @@ function drawTabs(s) {
       // Arrastar muda a ordem: a aba acompanha o mouse e troca com a vizinha ao passar do meio dela.
       el.addEventListener('pointerdown', (e) => { if (e.button === 0 && !e.target.closest('button')) { el.setPointerCapture(e.pointerId); draggedTab = { id: t.id, x: e.clientX, on: false }; } });
       el.onpointermove = (e) => {
-        if (draggedTab?.id !== t.id || (!draggedTab.on && Math.abs(e.clientX - draggedTab.x) < 6)) return;
+        if (draggedTab?.id !== t.id) return;
+        // Longe da faixa (acima, abaixo ou fora da janela): soltar ali tira a aba para outra janela.
+        const strip = $('tabrow').getBoundingClientRect();
+        draggedTab.out = e.clientY < strip.top - 30 || e.clientY > strip.bottom + 40 || e.clientX < -20 || e.clientX > innerWidth + 20;
+        el.classList.toggle('tearing', draggedTab.out);
+        if (draggedTab.out || (!draggedTab.on && Math.abs(e.clientX - draggedTab.x) < 6)) return;
         draggedTab.on = true;
         for (const [id, other] of nodes) {
           if (id === t.id) continue;
@@ -151,7 +159,11 @@ function drawTabs(s) {
           if ((r.left > mine.left && e.clientX > mid) || (r.left < mine.left && e.clientX < mid)) { if (draggedTab.to !== id + ' ' + r.left) { draggedTab.to = id + ' ' + r.left; nav.cmd('moveTab', { id: t.id, target: id }); } break; }
         }
       };
-      el.onpointerup = el.onlostpointercapture = () => { draggedTab = null; };
+      el.onpointerup = (e) => {
+        if (draggedTab?.id === t.id && draggedTab.out) nav.cmd('detachTab', { id: t.id, x: e.screenX, y: e.screenY });
+        draggedTab = null; el.classList.remove('tearing');
+      };
+      el.onlostpointercapture = () => { draggedTab = null; el.classList.remove('tearing'); };
       el.onkeydown = (e) => { if (e.key === 'Enter' && e.target === el) nav.cmd('activate', t.id); };
       let rest;
       el.onmouseenter = () => { rest = setTimeout(() => { if (el.classList.contains('suspended')) nav.cmd('wakeTab', t.id); }, 120); };
