@@ -77,7 +77,7 @@ const findTab = (id) => allTabs().find((t) => t.id === id);
 const active = (w = cur()) => w?.tabs.find((t) => t.id === w.activeId);
 const shown = (tab) => !!tab && tab.w.activeId === tab.id; // a aba à vista na janela dela
 const live = (tab) => tab?.view && !tab.view.webContents.isDestroyed() ? tab.view.webContents : null;
-const tabOf = (wc) => allTabs().find((t) => live(t) === wc);
+const tabOf = (wc) => (wc ? allTabs().find((t) => live(t) === wc) : undefined); // sem página (download pedido pelo Falcon): nenhuma aba
 const uiOf = (wc) => windows.find((w) => w.ui.webContents === wc);
 // A janela de uma página ou de uma barra (para atalhos e botões do mouse).
 const windowOf = (wc) => uiOf(wc) || tabOf(wc)?.w;
@@ -619,7 +619,7 @@ function makeDefault() {
   });
 }
 
-const PAGES = { history: 'Histórico', settings: 'Configurações', favorites: 'Favoritos' };
+const PAGES = { history: 'Histórico', settings: 'Configurações', favorites: 'Favoritos', downloads: 'Downloads' };
 function openPage(page) {
   const open = cur().tabs.find((t) => t.page === page);
   if (open) activate(open.id); else createTab({ page });
@@ -761,7 +761,7 @@ function shortcut(event, input) {
   const map = {
     'C+t': () => createTab(), 'C+w': () => closeTab(cur().activeId),
     'CS+t': () => { const t = closedTabs.pop(); if (t) createTab(t); },
-    'C+h': () => openHistoryPage(), 'C+,': () => openPage('settings'), 'C+d': () => commands.star(), 'CS+o': () => openPage('favorites'), 'CS+b': () => commands.setting({ name: 'favBar', value: !prefs.favBar }), 'CS+delete': () => clearHistoryDialog(),
+    'C+h': () => openHistoryPage(), 'C+j': () => openPage('downloads'), 'C+,': () => openPage('settings'), 'C+d': () => commands.star(), 'CS+o': () => openPage('favorites'), 'CS+b': () => commands.setting({ name: 'favBar', value: !prefs.favBar }), 'CS+delete': () => clearHistoryDialog(),
     'C+l': () => toUi('focus-address'), 'C+f': () => toUi('open-find'),
     'C+r': () => reload(), '+f5': () => reload(), 'CS+r': () => reload(true),
     'C+tab': () => cycle(1), 'CS+tab': () => cycle(-1),
@@ -878,6 +878,7 @@ const commands = {
     { label: 'Reabrir aba fechada', accelerator: 'Ctrl+Shift+T', enabled: closedTabs.length > 0, click: () => createTab(closedTabs.pop()) },
     { label: 'Reabrir abas da última vez', visible: lastTabs.length > 0, click: () => { const list = lastTabs; lastTabs = []; for (const t of list) createTab({ ...t, background: true, load: false, restored: true }); } },
     { label: 'Histórico', accelerator: 'Ctrl+H', click: openHistoryPage },
+    { label: 'Downloads', accelerator: 'Ctrl+J', click: () => openPage('downloads') },
     { label: 'Favoritos', accelerator: 'Ctrl+Shift+O', click: () => openPage('favorites') },
     { label: 'Mostrar barra de favoritos', accelerator: 'Ctrl+Shift+B', type: 'checkbox', checked: prefs.favBar, click: (i) => commands.setting({ name: 'favBar', value: i.checked }) },
     { label: 'Configurações e temas', accelerator: 'Ctrl+,', click: () => openPage('settings') },
@@ -896,7 +897,11 @@ const commands = {
     ...(windows.length > 1 ? [{ label: 'Fechar esta janela', click: () => win.close() }] : []),
     { label: 'Fechar o navegador', click: closeAll },
   ]).popup({ window: win }); },
-  downloads: () => downloads.menu(cur().win, push),
+  downloads: () => openPage('downloads'),
+  downloadAct: ({ id, act } = {}) => downloads.act(Number(id), String(act), push),
+  clearDownloads: () => downloads.clear(push),
+  downloadFolder: () => downloads.openFolder(prefs.downloadDir),
+  makeDefault: () => makeDefault(),
   login: ({ user, password } = {}) => answerLogin(user, password),
   quit: () => cur().win.close(), // o X da barra fecha só esta janela; a última fecha o navegador
   detachTab: (d) => detachTab(d),
@@ -1002,7 +1007,7 @@ const queries = {
     const { response } = await dialog.showMessageBox(cur().win, { type: 'question', message: `Apagar o histórico de ${host}?`, detail: 'Isso não pode ser desfeito. O login no site continua.', buttons: ['Cancelar', 'Apagar'], defaultId: 0, cancelId: 0 });
     if (response === 1) { hist.removeSite(String(host)); topCache = null; }
   },
-  settings: () => ({ ...Object.fromEntries(Object.keys(OPTIONS).map((k) => [k, prefs[k]])), themes: prefs.themes, startPage: prefs.startPage, startSet: prefs.startSet, bar: BAR, dns: prefs.dns, dnsList: Object.entries(DNS).map(([id, [label]]) => [id, label]), hidden: prefs.hiddenSites.length, version: app.getVersion(), canUpdate: !!updater.kind, machine: hw.summary() }),
+  settings: () => ({ ...Object.fromEntries(Object.keys(OPTIONS).map((k) => [k, prefs[k]])), themes: prefs.themes, startPage: prefs.startPage, startSet: prefs.startSet, bar: BAR, dns: prefs.dns, dnsList: Object.entries(DNS).map(([id, [label]]) => [id, label]), hidden: prefs.hiddenSites.length, version: app.getVersion(), canUpdate: !!updater.kind, machine: hw.summary(), downloadDir: downloads.folder(prefs.downloadDir), customDir: !!prefs.downloadDir }),
   // Endereços de abertura, um por linha. Devolve o que ficou gravado e o que não é endereço.
   saveStart: ({ kind, text } = {}) => {
     const good = [], bad = [];
@@ -1038,6 +1043,14 @@ const queries = {
     return true;
   },
   clearHistory: () => clearHistoryDialog(),
+  downloadList: () => downloads.all(),
+  // Escolher a pasta dos downloads. Devolve a pasta em uso.
+  chooseDownloadDir: async () => {
+    const r = await dialog.showOpenDialog(cur().win, { title: 'Pasta dos downloads', defaultPath: downloads.folder(prefs.downloadDir), properties: ['openDirectory', 'createDirectory'] });
+    if (!r.canceled && r.filePaths[0]) setPref('downloadDir', r.filePaths[0]);
+    return downloads.folder(prefs.downloadDir);
+  },
+  resetDownloadDir: () => { setPref('downloadDir', ''); return downloads.folder(''); },
 };
 ipcMain.handle('query', (e, name, arg) => {
   const w = uiOf(e.sender);
@@ -1305,12 +1318,13 @@ app.whenReady().then(async () => {
   web.on('will-download', (e, item, wc) => {
     const hidden = wc && preOf(wc);
     if (hidden) { hidden.failed = true; return e.preventDefault(); }
-    downloads.add(item, push);
+    downloads.add(item, push, { dir: prefs.downloadDir, ask: prefs.askSave });
     // Aba aberta só para o download: não deixa uma página vazia para trás.
     const tab = tabOf(wc);
     if (tab && !wc.getURL() && (tab.w.tabs.length > 1 || windows.length > 1)) setImmediate(() => closeTab(tab.id));
   });
   hist = openHistory();
+  downloads.load();
   favs = openFavorites();
   if (+prefs.keep) hist.removeBefore(Date.now() - prefs.keep * 86400000);
   if (prefs.keep === 'sair') hist.clear(); // caso a última saída não tenha sido normal

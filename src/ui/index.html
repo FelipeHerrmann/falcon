@@ -35,9 +35,10 @@
   <section id="history" hidden>
     <div class="row"><h1>Histórico</h1><input id="hsearch" placeholder="Buscar no histórico" aria-label="Buscar no histórico"><button id="hclear">Apagar…</button></div>
     <div class="row"><div class="choice" id="hview"><button data-v="paginas">Páginas</button><button data-v="sites">Sites</button></div><div class="choice" id="hperiod"><button data-v="hoje">Hoje</button><button data-v="semana">7 dias</button><button data-v="mes">30 dias</button><button data-v="tudo">Tudo</button></div><button id="hhost" hidden></button><button id="hpicked" hidden></button></div>
-    <div id="hlist"></div>
+    <div id="hlist" class="pages"></div>
   </section>
   <section id="settings" hidden></section>
+  <section id="downloads" hidden><div class="row"><h1>Downloads</h1><input id="dsearch" placeholder="Buscar nos downloads" aria-label="Buscar nos downloads"><button id="dfolder">Abrir pasta</button><button id="dclear">Limpar lista</button></div><div id="dlist" class="pages"></div></section>
   <section id="favorites" hidden><div class="row"><h1>Favoritos</h1><input id="fsearch" placeholder="Buscar nos favoritos" aria-label="Buscar nos favoritos"></div><div id="flist"></div></section>
   <section id="error" hidden><h1>Não foi possível abrir a página</h1><p id="errurl"></p><p id="errdesc"></p><button id="retry">Tentar de novo</button></section>
 </main>

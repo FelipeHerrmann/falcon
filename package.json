@@ -33,6 +33,7 @@
     "instalacao": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/instalacao.mjs",
     "laterais": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/laterais.mjs",
     "janelas": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/janelas.mjs",
+    "paginas": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/paginas.mjs",
     "janela": "tools/janela.sh"
   },
   "devDependencies": {

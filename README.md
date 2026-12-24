@@ -23,10 +23,11 @@ Funciona em Linux de 64 bits (x86_64). Foi testado no Linux Mint com XFCE.
 - Temas próprios: você escolhe as cores do fundo, das abas, do texto e do destaque.
 - Você escolhe o que abre ao iniciar: de onde parou, uma nova guia, uma página ou um conjunto de abas.
 - Favoritos, com barra, busca, edição e ordem por arraste.
-- Histórico por data ou por site, com prazo para apagar, downloads e busca na página.
+- Histórico por data ou por site, com prazo para apagar, e busca na página.
+- Página de downloads (`Ctrl+J`), guardada entre aberturas: progresso e velocidade, pausar, continuar, cancelar, abrir, mostrar na pasta e baixar de novo. A pasta e a pergunta de onde salvar ficam em **Configurações > Downloads**.
 - Vídeo decodificado pela placa de vídeo, quando ela aceita. O YouTube abre em H.264; `NAV_VIDEO=av1` troca para AV1.
 
-Atalhos: `Ctrl+T` nova aba, `Ctrl+D` guarda nos favoritos, `Ctrl+Shift+B` mostra a barra deles, `Ctrl+H` histórico, `Ctrl+,` configurações, `Ctrl+F` busca, `F11` tela cheia. Os botões laterais do mouse voltam e avançam. O clique do meio numa aba fecha ela. Arraste uma aba para fora da faixa e ela vira uma janela própria; solte-a na faixa de outra janela para juntar as duas. Arraste a janela pela faixa das abas; nas bordas da tela ela se encaixa, e o clique duplo maximiza. Para fechar, leve o mouse ao canto superior direito.
+Atalhos: `Ctrl+T` nova aba, `Ctrl+D` guarda nos favoritos, `Ctrl+Shift+B` mostra a barra deles, `Ctrl+H` histórico, `Ctrl+J` downloads, `Ctrl+,` configurações, `Ctrl+F` busca, `F11` tela cheia. Os botões laterais do mouse voltam e avançam. O clique do meio numa aba fecha ela. Arraste uma aba para fora da faixa e ela vira uma janela própria; solte-a na faixa de outra janela para juntar as duas. Arraste a janela pela faixa das abas; nas bordas da tela ela se encaixa, e o clique duplo maximiza. Para fechar, leve o mouse ao canto superior direito.
 
 ## O que você precisa saber
 
@@ -56,7 +57,7 @@ Isso mantém seus dados. Para apagá-los também, remova `~/.config/navegador-le
 
 - `npm install --ignore-scripts && npm run setup`: prepara (só na primeira vez)
 - `npm start`: abre o navegador
-- `npm test`, `npm run funcoes`, `npm run janelas`, `npm run whatsapp`, `npm run youtube-uso`: testes
+- `npm test`, `npm run funcoes`, `npm run janelas`, `npm run paginas`, `npm run whatsapp`, `npm run youtube-uso`: testes
 - `npm run comparar`: compara 10 sites com o Chrome
 - `NAV_PERFIL=forte|medio|modesto`: força um perfil de computador, para comparar
 - `npm run appimage`: gera o AppImage em `dist/`

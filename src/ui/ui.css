@@ -158,13 +158,43 @@ i { display: grid; place-items: center; background: var(--hover); border-radius:
 #find { display: flex; align-items: center; gap: 6px; width: 240px; }
 #count { color: var(--dim); white-space: nowrap; }
 
-#history, #favorites { align-self: start; width: min(760px, 100%); height: calc(100vh - var(--top) - 48px); display: flex; flex-direction: column; text-align: left; }
+#history, #favorites, #downloads { align-self: start; width: min(860px, 100%); height: calc(100vh - var(--top) - 48px); display: flex; flex-direction: column; text-align: left; }
 .row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .row h1 { margin: 0 12px 0 14px; }
 .row button { flex: none; }
-#hlist, #flist { overflow-y: auto; flex: 1; }
-#hlist h2 { font-size: 13px; color: var(--dim); font-weight: 500; margin: 18px 14px 6px; }
+#hlist, #flist, #dlist { overflow-y: auto; flex: 1; padding: 4px 6px 24px 0; }
+/* Histórico e downloads: um cartão por dia, como nas configurações. */
+.pages .group { margin-top: 18px; }
+.pages h2 { font-size: 12.5px; color: var(--dim); font-weight: 500; margin: 0 0 8px 4px; }
+.pages .card > .line { padding: 0 6px 0 0; gap: 0; border-bottom-color: color-mix(in oklab, var(--line) 70%, transparent); }
+.pages .card > .line:first-child { border-radius: 14px 14px 0 0; } .pages .card > .line:last-child { border-radius: 0 0 14px 14px; } .pages .card > .line:only-child { border-radius: 14px; }
+.pages .card > .line:hover { background: var(--field); }
+.pages .card .item { height: 44px; background: none; }
+.pages .item b { flex: 1 1 auto; min-width: 0; }
+.pages .item small { flex: 0 1 auto; max-width: 42%; }
+.pages .x { width: 32px; height: 32px; padding: 0; flex: none; display: grid; place-items: center; background: none; border-radius: 9px; color: var(--dim); }
+.pages .x:hover { background: var(--hover); color: var(--text); }
+.pages .x svg { width: 14px; height: 14px; margin: 0; }
+.pages .empty { margin: 48px 0; text-align: center; color: var(--dim); }
+#dlist .dl { display: flex; align-items: center; gap: 14px; padding: 12px 10px 12px 14px; }
+#dlist .ficon { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--field); color: var(--dim); }
+#dlist .ficon svg { width: 20px; height: 20px; margin: 0; }
+#dlist .completed .ficon { color: var(--accent); }
+#dlist .info { flex: 1; min-width: 0; }
+#dlist .info b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 450; font-size: 14px; cursor: pointer; }
+#dlist .info b:hover { text-decoration: underline; text-underline-offset: 3px; }
+#dlist .info small { display: block; color: var(--dim); font-size: 12.5px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+#dlist .bar { height: 4px; margin-top: 8px; border-radius: 2px; background: var(--hover); overflow: hidden; }
+#dlist .bar i { display: block; height: 100%; border-radius: 2px; background: var(--accent); transition: width .3s; }
+#dlist .paused .bar i, #dlist .stalled .bar i { opacity: .45; }
+#dlist .gone b, #dlist .cancelled b, #dlist .interrupted b { color: var(--dim); }
+#dlist .gone b { text-decoration: line-through; }
+#dlist .acts { display: flex; align-items: center; gap: 6px; flex: none; }
+#dlist .acts button:not(.x) { height: 32px; padding: 0 12px; border-radius: 9px; background: var(--field); font-size: 13px; }
+#dlist .acts button:not(.x):hover { background: var(--hover); }
+#dlist .dl:hover { background: none; }
 #hlist .line, #flist .line { display: flex; align-items: center; }
+#hlist .line > .x { opacity: .0; } #hlist .line:hover > .x, #hlist .line > .x:focus-visible { opacity: 1; }
 #hlist .item, #flist .item { min-width: 0; flex: 1; }
 #hlist .line > button:last-child, #flist .line > .act { opacity: 0; }
 #flist .line:hover > .act, #flist .act:focus-visible, #hlist .line:hover > button:last-child, #hlist .line > button:last-child:focus-visible { opacity: 1; }
@@ -175,7 +205,7 @@ i { display: grid; place-items: center; background: var(--hover); border-radius:
 .choice { display: flex; flex: none; gap: 2px; padding: 3px; border-radius: 12px; background: var(--field); }
 .row .choice button, .choice button { height: 28px; padding: 0 12px; border-radius: 9px; background: none; color: var(--dim); }
 .row .choice button[aria-pressed=true], .choice button[aria-pressed=true] { background: var(--bg); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
-#hlist, #flist { scrollbar-width: thin; scrollbar-color: var(--hover) transparent; }
+#hlist, #flist, #dlist { scrollbar-width: thin; scrollbar-color: var(--hover) transparent; }
 /* Configurações: seções à esquerda, opções em cartões à direita. */
 #settings { align-self: start; width: min(940px, 100%); height: calc(100vh - var(--top) - 48px); display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 32px; text-align: left; }
 #snav { display: flex; flex-direction: column; gap: 2px; }

@@ -54,6 +54,8 @@ nav.on('state', (s) => {
   if (s.page === 'settings' && (changedTab || $('settings').childElementCount === 0)) drawSettings();
   $('start').hidden = !!s.error || !!s.page;
   $('history').hidden = s.page !== 'history';
+  $('downloads').hidden = s.page !== 'downloads';
+  if (s.page === 'downloads') { if (changedTab) { $('dsearch').value = ''; drawDownloads(); $('dsearch').focus(); } else laterDownloads(); }
   if ((changedTab || s.sites !== shownSites) && !s.url && !s.page) { shownSites = s.sites; drawTop(); }
   if (changedTab && s.page === 'history') { $('hsearch').value = ''; hq.host = ''; drawHistory(); $('hsearch').focus(); }
   $('error').hidden = !s.error;
@@ -291,6 +293,14 @@ const hq = { view: 'paginas', period: 'tudo', host: '' };
 const chosen = new Set();
 let hrun = 0;
 function drawPicked() { $('hpicked').hidden = !chosen.size; $('hpicked').textContent = `Apagar ${chosen.size} selecionada${chosen.size > 1 ? 's' : ''}`; }
+// "Hoje", "Ontem" ou o dia por extenso (com o ano, se não for este).
+function dayLabel(t) {
+  const d = new Date(t), today = new Date().setHours(0, 0, 0, 0), ago = Math.round((today - new Date(t).setHours(0, 0, 0, 0)) / 86400000);
+  const name = d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
+  return ago === 0 ? `Hoje · ${name}` : ago === 1 ? `Ontem · ${name}` : name[0].toUpperCase() + name.slice(1);
+}
+// Um dia da lista: o título e um cartão com as linhas.
+const dayGroup = (label) => { const box = el('div', { className: 'card' }); return { box, group: el('div', { className: 'group' }, el('h2', { textContent: label }), box) }; };
 async function drawHistory(more = false) {
   const run = ++hrun, box = $('hlist');
   if (more !== true) { chosen.clear(); drawPicked(); }
@@ -300,32 +310,34 @@ async function drawHistory(more = false) {
   const list = await nav.ask('history', { ...hq, text: $('hsearch').value, skip });
   if (run !== hrun) return;
   const out = [];
-  let day = skip ? [...box.querySelectorAll('h2')].at(-1)?.textContent : '';
+  // Continuando a lista: o último dia já mostrado recebe as linhas que forem dele.
+  let day = skip ? box.querySelector('.group:last-of-type h2')?.textContent : '', cardBox = skip ? box.querySelector('.group:last-of-type .card') : null;
+  if (hq.view === 'sites' && list.length && !skip) { const g = dayGroup(`${list.length}${list.length === 200 ? '+' : ''} site${list.length > 1 ? 's' : ''}`); cardBox = g.box; out.push(g.group); }
   for (const it of list) {
     const when = new Date(it.last);
-    const del = el('button', {}, cross());
+    const del = el('button', { className: 'x' }, cross());
     if (hq.view === 'sites') {
       const open = row({ title: it.host, url: '', icon: it.icon });
-      open.tabIndex = 0; open.lastChild.textContent = `${it.visits} visita${it.visits > 1 ? 's' : ''} em ${it.pages} página${it.pages > 1 ? 's' : ''}`;
+      open.tabIndex = 0; open.lastChild.textContent = `${it.visits} visita${it.visits > 1 ? 's' : ''} em ${it.pages} página${it.pages > 1 ? 's' : ''} · ${when.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })}`;
       open.onclick = () => { hq.host = it.host; hq.view = 'paginas'; $('hsearch').value = ''; drawHistory(); };
-      del.setAttribute('aria-label', `Apagar o histórico de ${it.host}`);
+      del.setAttribute('aria-label', `Apagar o histórico de ${it.host}`); del.title = 'Apagar o histórico deste site';
       del.onclick = () => nav.ask('removeSite', it.host).then(() => drawHistory());
-      out.push(el('div', { className: 'line' }, open, del));
+      cardBox.append(el('div', { className: 'line' }, open, del));
       continue;
     }
-    const d = when.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-    if (d !== day) out.push(el('h2', { textContent: day = d }));
+    const d = dayLabel(it.last);
+    if (d !== day) { const g = dayGroup(day = d); cardBox = g.box; out.push(g.group); }
     const open = row(it), check = el('input', { type: 'checkbox' });
     check.setAttribute('aria-label', `Selecionar ${it.title || it.url}`);
     check.onchange = () => { if (check.checked) chosen.add(it.url); else chosen.delete(it.url); drawPicked(); };
-    open.tabIndex = 0; open.onclick = () => nav.cmd('openUrl', it.url);
+    open.tabIndex = 0; open.onclick = () => nav.cmd('openUrl', it.url); open.title = it.url;
     open.prepend(el('time', { textContent: when.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }));
     const line = el('div', { className: 'line' }, check, open, del);
-    del.setAttribute('aria-label', 'Remover do histórico');
-    del.onclick = () => { nav.cmd('removeHistory', it.url); chosen.delete(it.url); drawPicked(); line.remove(); };
-    out.push(line);
+    del.setAttribute('aria-label', 'Remover do histórico'); del.title = 'Remover do histórico';
+    del.onclick = () => { nav.cmd('removeHistory', it.url); chosen.delete(it.url); drawPicked(); const card = line.parentElement; line.remove(); if (!card.childElementCount) card.parentElement.remove(); };
+    cardBox.append(line);
   }
-  if (!out.length && !skip) out.push(el('p', { textContent: 'Nada por aqui.' }));
+  if (!out.length && !skip) out.push(el('p', { className: 'empty', textContent: $('hsearch').value ? 'Nada encontrado com essa busca.' : 'Nada por aqui.' }));
   if (list.length === 200) out.push(el('button', { id: 'hmore', textContent: 'Mostrar mais', onclick: () => drawHistory(true) }));
   if (skip) { $('hmore')?.remove(); box.append(...out); } else { box.replaceChildren(...out); box.scrollTop = 0; }
 }
@@ -334,6 +346,71 @@ $('hhost').onclick = () => { hq.host = ''; drawHistory(); };
 $('hpicked').onclick = () => { nav.cmd('removeHistory', [...chosen]); drawHistory(); };
 $('hsearch').oninput = () => drawHistory();
 $('hclear').onclick = () => nav.ask('clearHistory').then(() => drawHistory());
+
+// ---------- downloads ----------
+const bytes = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : b >= 1e3 ? `${Math.round(b / 1e3)} KB` : `${b} B`);
+const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+const dnodes = new Map(); let dkeys = null, drun = 0, dtimer = 0;
+// Enquanto algo baixa, o estado chega várias vezes por segundo: a lista se atualiza no máximo 3 vezes.
+function laterDownloads() { if (!dtimer) dtimer = setTimeout(() => { dtimer = 0; drawDownloads(); }, 330); }
+function dline(d) {
+  const name = el('b'), note = el('small'), fill = el('i'), bar = el('div', { className: 'bar' }, fill), acts = el('div', { className: 'acts' });
+  const info = el('div', { className: 'info' }, name, note, bar), icon = el('span', { className: 'ficon' }, glyph('arquivo'));
+  const line = el('div', { className: 'dl' }, icon, info, acts);
+  const n = { line, name, note, bar, fill, acts, key: '' };
+  name.onclick = () => nav.cmd('downloadAct', { id: d.id, act: n.d.state === 'completed' && n.d.exists && !n.d.runs ? 'open' : 'show' });
+  dnodes.set(d.id, n);
+  return n;
+}
+function dupdate(n, d) {
+  n.d = d;
+  const live = ['progressing', 'paused', 'stalled'].includes(d.state), host = hostOf(d.url);
+  n.name.textContent = d.name; n.name.title = `${d.dir}/${d.name}`;
+  n.line.className = `dl ${d.state}${d.state === 'completed' && !d.exists ? ' gone' : ''}`;
+  const of = d.total ? ` de ${bytes(d.total)}` : '', left = d.speed && d.total ? Math.max(1, Math.round((d.total - d.received) / d.speed)) : 0;
+  n.note.textContent = {
+    progressing: `${bytes(d.received)}${of}${d.speed ? ` · ${bytes(d.speed)}/s` : ''}${left ? ` · falta${left > 1 ? 'm' : ''} ${left < 60 ? left + ' s' : Math.round(left / 60) + ' min'}` : ''}`,
+    paused: `Pausado · ${bytes(d.received)}${of}`, stalled: `A conexão caiu · ${bytes(d.received)}${of}`,
+    completed: `${bytes(d.total)}${host ? ' · ' + host : ''}${d.exists ? '' : ' · o arquivo foi apagado ou movido'}`,
+    cancelled: `Cancelado${host ? ' · ' + host : ''}`, interrupted: `Não terminou${host ? ' · ' + host : ''}`,
+  }[d.state] || d.state;
+  n.bar.hidden = !live; n.fill.style.width = d.total ? `${Math.min(100, (d.received / d.total) * 100)}%` : '30%';
+  // Botões só mudam quando o estado muda (redesenhar a cada atualização perderia o clique).
+  const key = `${d.state} ${d.exists}`;
+  if (key === n.key) return;
+  n.key = key;
+  const act = (text, what, cls = '') => { const b = el('button', { textContent: text, className: cls, onclick: () => nav.cmd('downloadAct', { id: d.id, act: what }) }); return b; };
+  const x = () => { const b = el('button', { className: 'x', title: 'Tirar da lista', onclick: () => nav.cmd('downloadAct', { id: d.id, act: 'remove' }) }, cross()); b.setAttribute('aria-label', 'Tirar da lista'); return b; };
+  n.acts.replaceChildren(...{
+    progressing: [act('Pausar', 'pause'), act('Cancelar', 'cancel')],
+    paused: [act('Continuar', 'resume'), act('Cancelar', 'cancel')], stalled: [act('Continuar', 'resume'), act('Cancelar', 'cancel')],
+    completed: d.exists ? [...(d.runs ? [] : [act('Abrir', 'open')]), act('Mostrar na pasta', 'show'), x()] : [act('Baixar de novo', 'retry'), x()],
+  }[d.state] || [act('Baixar de novo', 'retry'), x()]);
+}
+async function drawDownloads() {
+  const run = ++drun, box = $('dlist');
+  const q = $('dsearch').value.trim().toLowerCase();
+  const list = (await nav.ask('downloadList')).filter((d) => !q || d.name.toLowerCase().includes(q) || d.url.toLowerCase().includes(q));
+  if (run !== drun) return;
+  $('dclear').disabled = !list.some((d) => !['progressing', 'paused', 'stalled'].includes(d.state));
+  // Mesmos itens na mesma ordem: só atualiza o texto e a barra de progresso.
+  const keys = list.map((d) => d.id + dayLabel(d.at)).join(',');
+  if (keys === dkeys) { for (const d of list) dupdate(dnodes.get(d.id), d); return; }
+  dkeys = keys;
+  for (const id of [...dnodes.keys()]) if (!list.some((d) => d.id === id)) dnodes.delete(id);
+  const out = []; let day = '', cardBox = null;
+  for (const d of list) {
+    const label = dayLabel(d.at);
+    if (label !== day) { const g = dayGroup(day = label); cardBox = g.box; out.push(g.group); }
+    const n = dnodes.get(d.id) || dline(d);
+    dupdate(n, d); cardBox.append(n.line);
+  }
+  if (!out.length) out.push(el('p', { className: 'empty', textContent: q ? 'Nada encontrado com essa busca.' : 'Nenhum download ainda. O que você baixar aparece aqui.' }));
+  box.replaceChildren(...out);
+}
+$('dsearch').oninput = () => { dkeys = ''; drawDownloads(); };
+$('dfolder').onclick = () => nav.cmd('downloadFolder');
+$('dclear').onclick = () => nav.cmd('clearDownloads');
 
 // ---------- favoritos ----------
 const favName = (f) => f.title || f.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
@@ -404,6 +481,11 @@ const ICONS = {
   janela: 'M6 5.500h12a1.500 1.500 0 0 1 1.500 1.500v10a1.500 1.500 0 0 1-1.500 1.500H6A1.500 1.500 0 0 1 4.500 17V7A1.500 1.500 0 0 1 6 5.500M4.500 9.500h15', modo: 'M18.800 14A7.200 7.200 0 0 1 10 5.200 7.200 7.200 0 1 0 18.800 14', gota: 'M12 4.500c3 3.300 5 5.800 5 8.500a5 5 0 0 1-10 0c0-2.700 2-5.200 5-8.500',
   pincel: 'm14.500 6.500 3 3M5.500 18.500l.8-3.800 9.200-9.200a1.400 1.400 0 0 1 2 0l1 1a1.400 1.400 0 0 1 0 2l-9.200 9.200z', letra: 'M6 18.500 11.300 5.500h1.400L18 18.500M8 14h8', relogio: 'M12 4.500a7.500 7.500 0 1 0 0 15 7.500 7.500 0 0 0 0-15M12 8v4.200l2.700 1.800', altura: 'M12 4.500v15M9 7.500l3-3 3 3M9 16.500l3 3 3-3',
   estrela: 'm12 4.800 2.200 4.600 5 .7-3.600 3.500.9 5-4.500-2.400-4.500 2.400.9-5-3.600-3.500 5-.7z', escudo: 'M12 4.500 6 6.800v4.700c0 3.700 2.500 6.600 6 8 3.500-1.400 6-4.300 6-8V6.800z', contraste: 'M12 4.500a7.500 7.500 0 1 0 0 15 7.500 7.500 0 0 0 0-15v15M12 9h5.800M12 12h7.400M12 15h5.800', grade: 'M5.500 5.500h5v5h-5zM13.500 5.500h5v5h-5zM5.500 13.500h5v5h-5zM13.500 13.500h5v5h-5z', desfazer: 'M8.500 6 5 9.500 8.500 13M5 9.500h9a4.500 4.500 0 0 1 0 9h-3',
+  barra: 'M5 5.500h14a1.500 1.500 0 0 1 1.500 1.500v10a1.500 1.500 0 0 1-1.500 1.500H5A1.500 1.500 0 0 1 3.500 17V7A1.500 1.500 0 0 1 5 5.500M3.500 10h17M6.500 7.800h.01M9 7.800h.01',
+  downloads: 'M12 4.500v10M7.500 10.500 12 15l4.500-4.500M5.500 19h13',
+  pasta: 'M4.500 7.500A1.500 1.500 0 0 1 6 6h3.500l2 2H18a1.500 1.500 0 0 1 1.500 1.500v7A1.500 1.500 0 0 1 18 18H6a1.500 1.500 0 0 1-1.500-1.500z',
+  pergunta: 'M12 4.500a7.500 7.500 0 1 0 0 15 7.500 7.500 0 0 0 0-15M9.800 9.500a2.300 2.300 0 1 1 3.200 2.100c-.7.300-1 .8-1 1.500v.4M12 16.300h.01',
+  arquivo: 'M7 4.500h6.500L18 9v9.500a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1M13.500 4.500V9H18',
   chip: 'M8 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1M10 10h4v4h-4zM10 4.500V7M14 4.500V7M10 17v2.500M14 17v2.500M4.500 10H7M4.500 14H7M17 10h2.500M17 14h2.500',
   busca: 'M10.800 17a6.200 6.200 0 1 0 0-12.400 6.200 6.200 0 0 0 0 12.400M15.400 15.400l4.100 4.100', globo: 'M12 4.500a7.500 7.500 0 1 0 0 15 7.500 7.500 0 0 0 0-15M4.500 12h15M12 4.500c4.500 4.500 4.500 10.500 0 15-4.500-4.500-4.500-10.500 0-15', lixo: 'M5.500 7.500h13M9.500 7.500V5h5v2.500M7.200 7.500l.8 11h8l.8-11M10.500 11v4.500M13.500 11v4.500', biscoito: 'M12 4.500a7.500 7.500 0 1 0 7.500 7.500 3 3 0 0 1-3.700-3.700A3 3 0 0 1 12 4.500M9 10.500h.01M9.800 15h.01M14.300 14.300h.01', info: 'M12 4.500a7.500 7.500 0 1 0 0 15 7.500 7.500 0 0 0 0-15M12 11.200v4.600M12 8.300h.01', seta: 'm8.500 10.500 3.500 3.500 3.500-3.500',
 };
@@ -485,36 +567,55 @@ async function drawSettings() {
   preview = false; paint(own, v.accent);
   const card = (title, ...rows) => el('div', { className: 'group' }, ...(title ? [el('h3', { textContent: title })] : []), el('div', { className: 'card' }, ...rows));
   const danger = (text, fn) => Object.assign(button(text, fn), { className: 'danger' });
+  const tierName = { forte: 'forte', medio: 'intermediário', modesto: 'modesto' }[v.machine.tier];
+  const tierNote = { forte: 'O Falcon usa a sobra para deixar mais páginas prontas e as abas vivas por mais tempo.', medio: 'O Falcon adianta as páginas mais prováveis sem apertar a memória.', modesto: 'O Falcon gasta só com o que está na tela e com o próximo clique.' }[v.machine.tier];
+  const dirBox = el('div', { className: 'controls' });
+  const drawDir = (dir, custom) => dirBox.replaceChildren(
+    ...(custom ? [button('Usar a pasta Downloads', async () => { const d = await nav.ask('resetDownloadDir'); drawDir(d, false); dirNote.textContent = d; })] : []),
+    button('Escolher…', async () => { const d = await nav.ask('chooseDownloadDir'); drawDir(d, d !== v.downloadDir || custom); dirNote.textContent = d; }));
+  const dirLine = line('pasta', 'Pasta dos downloads', v.downloadDir, dirBox), dirNote = dirLine.querySelector('small');
+  drawDir(v.downloadDir, v.customDir);
   const sections = [
-    ['abrir', 'Ao abrir', 'O que aparece quando o Falcon começa', () => [card('',
-      line('abrir', 'Começar com', 'Vale na próxima vez que você abrir', menu('start', [['continuar', 'De onde parei'], ['nova', 'Uma nova guia'], ['pagina', 'Uma página específica'], ['conjunto', 'Um conjunto de abas']], 'Começar com')),
-      startBox,
-      line('janela', 'Janela', 'Em tela cheia (F11) não dá para arrastar a janela', menu('windowMode', [['ultima', 'Como deixei ao fechar'], ['maximizada', 'Maximizada'], ['cheia', 'Em tela cheia']], 'Janela')))]],
-    ['aparencia', 'Aparência', 'Cores, letras e o que fica à vista', () => [
+    ['abrir', 'Geral', 'Como o Falcon começa e com que programas ele conversa', () => [
+      card('Ao abrir',
+        line('abrir', 'Começar com', 'Vale na próxima vez que você abrir', menu('start', [['continuar', 'De onde parei'], ['nova', 'Uma nova guia'], ['pagina', 'Uma página específica'], ['conjunto', 'Um conjunto de abas']], 'Começar com')),
+        startBox,
+        line('janela', 'Janela', 'Em tela cheia (F11) não dá para arrastar a janela', menu('windowMode', [['ultima', 'Como deixei ao fechar'], ['maximizada', 'Maximizada'], ['cheia', 'Em tela cheia']], 'Janela'))),
+      card('Sistema',
+        line('globo', 'Navegador padrão', 'Links abertos em outros programas passam a abrir no Falcon', button('Tornar padrão', () => nav.cmd('makeDefault'))))]],
+    ['aparencia', 'Aparência', 'Cores e letras', () => [
       card('Tema',
         line('modo', 'Modo', 'Vale também para os sites que têm versão escura', pickOne('theme', [['dark', 'Escuro'], ['light', 'Claro'], ['system', 'Do sistema']], 'Modo')),
         el('div', { className: 'option tall' }, line('gota', 'Cor do tema', 'Void é o mais escuro: preto puro e texto suave', ''), pickOne('color', [['areia', 'Areia'], ['oceano', 'Oceano'], ['floresta', 'Floresta'], ['vinho', 'Vinho'], ['violeta', 'Violeta'], ['grafite', 'Grafite'], ['preto', 'Contraste'], ['void', 'Void']], 'Cor do tema')),
         el('div', { className: 'option tall' }, line('aparencia', 'Meus temas', 'Escolha cada cor do seu jeito', ''), mine),
         ...(own ? [] : [line('pincel', 'Cor do destaque', v.accent ? 'Escolhida por você' : 'A do próprio tema', el('div', { className: 'controls' }, ...(v.accent ? [button('Usar a do tema', () => { set('accent', ''); after(); })] : []), colorField(v.accent || current('--accent'), 'Cor do destaque', (c) => { paint(null, c); clearTimeout(picking); picking = setTimeout(() => { picking = 0; set('accent', c); }, 200); })))])),
-      card('Barra e letras',
+      card('Letras e sites',
         line('letra', 'Fonte', 'Na interface do navegador; os sites usam as deles', menu('font', [['sistema', 'Do sistema'], ['inter', 'Inter'], ['manrope', 'Manrope'], ['outfit', 'Outfit'], ['grotesk', 'Space Grotesk'], ['mono', 'JetBrains Mono'], ['lora', 'Lora (serifada)']], 'Fonte')),
+        line('contraste', 'Escurecer todos os sites', 'Alguns podem ficar estranhos. Vale ao reabrir o navegador', check('forceDark', 'Escurecer todos os sites')))]],
+    ['barra', 'Barra e nova aba', 'O que fica no topo e na aba vazia', () => [
+      card('Barra',
         line('altura', 'Altura da barra', 'Abas, endereço e botões acompanham', size()),
         line('estrela', 'Barra de favoritos', 'Aparece quando você tem algum favorito', check('favBar', 'Barra de favoritos')),
         line('escudo', 'Escudo do bloqueador', 'Mostra na barra quantos anúncios foram bloqueados. O bloqueio funciona mesmo sem ele', check('showShield', 'Escudo do bloqueador'))),
-      card('Nova aba e sites',
-        line('relogio', 'Relógio da nova aba', '', menu('clock', [['moderno', 'Moderno'], ['contorno', 'Contorno'], ['fino', 'Fino'], ['analogico', 'Analógico'], ['oculto', 'Ocultar']], 'Relógio da nova aba')),
-        line('grade', 'Sites mais visitados na nova aba', '', check('showSites', 'Sites mais visitados na nova aba')),
-        ...(v.hidden ? [line('desfazer', 'Sites removidos da nova aba', `${v.hidden} no total`, button('Trazer de volta', () => { nav.cmd('restoreSites'); setTimeout(drawSettings, 50); }))] : []),
-        line('contraste', 'Escurecer todos os sites', 'Alguns podem ficar estranhos. Vale ao reabrir o navegador', check('forceDark', 'Escurecer todos os sites')))]],
+      card('Nova aba',
+        line('relogio', 'Relógio', '', menu('clock', [['moderno', 'Moderno'], ['contorno', 'Contorno'], ['fino', 'Fino'], ['analogico', 'Analógico'], ['oculto', 'Ocultar']], 'Relógio da nova aba')),
+        line('grade', 'Sites mais visitados', '', check('showSites', 'Sites mais visitados na nova aba')),
+        ...(v.hidden ? [line('desfazer', 'Sites removidos da nova aba', `${v.hidden} no total`, button('Trazer de volta', () => { nav.cmd('restoreSites'); setTimeout(drawSettings, 50); }))] : []))]],
     ['velocidade', 'Velocidade', 'Quanto o Falcon se adianta por você', () => [card('',
-      line('chip', `Este computador: ${{ forte: 'forte', medio: 'intermediário', modesto: 'modesto' }[v.machine.tier]}`, `${v.machine.text}. ${{ forte: 'O Falcon usa a sobra para deixar mais páginas prontas e as abas vivas por mais tempo.', medio: 'O Falcon adianta as páginas mais prováveis sem apertar a memória.', modesto: 'O Falcon gasta só com o que está na tela e com o próximo clique.' }[v.machine.tier]}`, ''),
+      line('chip', `Este computador: ${tierName}`, `${v.machine.text}. ${tierNote}`, ''),
       line('velocidade', 'Páginas prontas antes do clique', 'Máximo abre várias e usa mais RAM e internet. Equilibrado abre uma por vez', pickOne('speed', [['maximo', 'Máximo'], ['equilibrado', 'Equilibrado'], ['desligado', 'Desligado']], 'Páginas prontas antes do clique')),
-      line('busca', 'Previsões do Google', 'Envia ao Google o que você digita na barra, para sugerir sites e pesquisas', check('suggestions', 'Previsões do Google')),
       line('globo', 'DNS', 'Quem encontra o endereço dos sites', menu('dns', v.dnsList, 'DNS')))]],
-    ['privacidade', 'Privacidade', 'O que fica guardado neste computador', () => [card('',
-      line('relogio', 'Guardar histórico', 'Prazos novos apagam o que for mais antigo na próxima abertura', menu('keep', [['sempre', 'Sempre'], ['90', 'Por 90 dias'], ['30', 'Por 30 dias'], ['7', 'Por 7 dias'], ['sair', 'Apagar tudo ao fechar'], ['nunca', 'Não guardar novas visitas']], 'Guardar histórico')),
-      line('lixo', 'Apagar histórico', 'Escolha o período', danger('Apagar…', () => nav.ask('clearHistory'))),
-      line('biscoito', 'Cookies e dados dos sites', 'Sai de todas as contas', danger('Limpar…', async (e) => { const b = e.target; if (await nav.ask('clearData')) b.textContent = 'Limpo'; })))]],
+    ['privacidade', 'Privacidade', 'O que fica guardado neste computador e o que sai dele', () => [
+      card('Histórico',
+        line('relogio', 'Guardar histórico', 'Prazos novos apagam o que for mais antigo na próxima abertura', menu('keep', [['sempre', 'Sempre'], ['90', 'Por 90 dias'], ['30', 'Por 30 dias'], ['7', 'Por 7 dias'], ['sair', 'Apagar tudo ao fechar'], ['nunca', 'Não guardar novas visitas']], 'Guardar histórico')),
+        line('lixo', 'Apagar histórico', 'Escolha o período', danger('Apagar…', () => nav.ask('clearHistory')))),
+      card('Sites e pesquisa',
+        line('busca', 'Previsões do Google', 'Envia ao Google o que você digita na barra, para sugerir sites e pesquisas', check('suggestions', 'Previsões do Google')),
+        line('biscoito', 'Cookies e dados dos sites', 'Sai de todas as contas', danger('Limpar…', async (e) => { const b = e.target; if (await nav.ask('clearData')) b.textContent = 'Limpo'; })))]],
+    ['downloads', 'Downloads', 'Onde os arquivos baixados ficam', () => [card('',
+      dirLine,
+      line('pergunta', 'Perguntar onde salvar', 'Abre a janela de salvar a cada download', check('askSave', 'Perguntar onde salvar')),
+      line('downloads', 'Arquivos baixados', 'A lista com tudo o que você baixou (Ctrl+J)', button('Ver downloads', () => nav.cmd('downloads'))))]],
     ['atualizacoes', 'Atualizações', 'A versão que você usa e as próximas', () => [card('', ...(v.canUpdate ? [
       line('atualizacoes', 'Versões novas', 'Procura no GitHub ao abrir e a cada 6 horas', menu('updates', [['avisar', 'Avisar e esperar meu clique'], ['auto', 'Baixar sozinho'], ['nunca', 'Não procurar']], 'Versões novas')),
       line('info', `Você tem o Falcon ${v.version}`, '', el('div', { className: 'controls' }, button('O que mudou', () => nav.cmd('releasePage')), button('Procurar agora', async (e) => {
