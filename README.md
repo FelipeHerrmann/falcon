@@ -14,7 +14,7 @@ Funciona em Linux de 64 bits (x86_64). Foi testado no Linux Mint com XFCE.
 
 ## O que tem
 
-- Bloqueador de anúncios e rastreadores. Se um site quebrar, desmarque **Menu > Bloquear anúncios neste site**.
+- Bloqueador de anúncios e rastreadores, sempre ligado em todos os sites.
 - Abas paradas congelam e depois saem da memória. Voltam ao clicar, ou antes, ao passar o mouse.
 - Páginas prontas antes do clique: os links em maior destaque, os que o mouse procura e os endereços que você está digitando.
 - Autocompletar com o seu histórico, centenas de sites conhecidos e previsões do Google.

@@ -28,10 +28,9 @@ await step('suspender', async () => {
   await ui.ev(`document.querySelectorAll('.tab')[0].click()`); const p = await attach(await page(b, '/1')); await sleep(700);
   check('acordar com histórico', await ui.ev(`state.canForward`)); check('formulário preservado', (await p.ev(`document.getElementById('i').value`)) === 'texto');
 });
-await step('desligar bloqueio', async () => {
-  await ui.ev(`document.getElementById('shield').click()`); await sleep(1500);
-  const s = await ui.ev(`document.getElementById('shield').getAttribute('aria-label')`); check('desligar bloqueio', s === 'Bloqueio desligado', s);
-  await ui.ev(`document.getElementById('shield').click()`); await sleep(1000);
+await step('bloqueio sempre ligado', async () => {
+  await ui.ev(`document.getElementById('shield').click()`); await sleep(800);
+  const s = await ui.ev(`document.getElementById('shield').getAttribute('aria-label')`); check('bloqueio sempre ligado', s === '2 bloqueados', s);
 });
 await step('erro', async () => {
   await ui.ev(`document.getElementById('new').click()`); await sleep(300); await go('http://127.0.0.1:1/'); 

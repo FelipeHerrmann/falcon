@@ -101,7 +101,7 @@ function pushTo(w) {
       canBack: canBack(cur),
       canForward: canForward(cur),
       blocked: cur?.blocked || 0,
-      blocking: blocker ? blocker.isOn(cur?.url) : false,
+      blocking: !!blocker,
       ready: !!blocker, download: downloads.summary(),
       page: cur?.page || '', theme: prefs.theme, color: prefs.color, font: prefs.font, clock: prefs.clock, barSize: prefs.barSize, large: win.isMaximized() || win.isFullScreen(), update: { ...updater.state },
       accent: prefs.accent, custom: prefs.themes.find((t) => t.id === prefs.color) || null, showShield: prefs.showShield,
@@ -864,7 +864,6 @@ const commands = {
     { label: 'Histórico', accelerator: 'Ctrl+H', click: openHistoryPage },
     { label: 'Favoritos', accelerator: 'Ctrl+Shift+O', click: () => openPage('favorites') },
     { label: 'Mostrar barra de favoritos', accelerator: 'Ctrl+Shift+B', type: 'checkbox', checked: prefs.favBar, click: (i) => commands.setting({ name: 'favBar', value: i.checked }) },
-    { label: 'Bloquear anúncios neste site', type: 'checkbox', enabled: !!blocker && isWebUrl(active()?.url), checked: !!blocker && blocker.isOn(active()?.url), click: () => commands.toggleBlocking() },
     { label: 'Configurações e temas', accelerator: 'Ctrl+,', click: () => openPage('settings') },
     { label: 'Localizar na página', accelerator: 'Ctrl+F', enabled: !!active()?.url, click: () => toUi('open-find') },
     { type: 'separator' },
@@ -890,10 +889,6 @@ const commands = {
   activate: (id) => activate(id),
   back: () => go(-1), forward: () => go(1), reload: () => reload(),
   stop: () => live(active())?.stop(),
-  toggleBlocking: () => {
-    const tab = active();
-    if (blocker && isWebUrl(tab?.url)) { blocker.toggle(tab.url); reload(); push(); }
-  },
   find: ({ text, next, forward }) => {
     const wc = live(active());
     if (!wc) return;

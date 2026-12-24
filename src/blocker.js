@@ -13,10 +13,8 @@ const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ''; }
 async function setupBlocker(ses, { onBlocked, onUpload }) {
   const dir = app.getPath('userData');
   const cache = path.join(dir, `filtros-${require('@ghostery/adblocker/package.json').version}.bin`);
-  const offFile = path.join(dir, 'sites-sem-bloqueio.json');
-  let off = new Set();
-  try { off = new Set(JSON.parse(await fs.readFile(offFile, 'utf8'))); } catch { /* nenhum ainda */ }
-  const isOn = (url) => !off.has(hostOf(url));
+  // O bloqueio vale sempre, em todos os sites. Até a 1.9 dava para desligar por site: essa lista não vale mais.
+  fs.rm(path.join(dir, 'sites-sem-bloqueio.json'), { force: true }).catch(() => {});
 
   const download = async () => {
     const b = await ElectronBlocker.fromPrebuiltAdsAndTracking(fetch);
@@ -25,22 +23,16 @@ async function setupBlocker(ses, { onBlocked, onUpload }) {
     return b;
   };
 
-  // Respeita os sites em que o usuário desligou o bloqueio.
   const enable = (b) => {
     const { onBeforeRequest, onHeadersReceived, onInjectCosmeticFilters } = b;
     const wcOf = (d) => d.webContents || (d.webContentsId ? webContents.fromId(d.webContentsId) : null);
     b.onBeforeRequest = (d, cb) => {
       const wc = wcOf(d);
       if (wc && d.uploadData?.some((x) => x.file || x.blobUUID || x.bytes?.length > 200000)) onUpload(wc);
-      if (wc && !isOn(wc.getURL())) return cb({});
       onBeforeRequest(d, (r) => { if (wc && (r.cancel || r.redirectURL)) onBlocked(wc); cb(r); });
     };
-    b.onHeadersReceived = (d, cb) => {
-      const page = d.resourceType === 'mainFrame' ? d.url : wcOf(d)?.getURL();
-      return isOn(page) ? onHeadersReceived(d, cb) : cb({});
-    };
-    b.onInjectCosmeticFilters = async (e, url, msg) =>
-      isOn(e.sender.getURL()) && !adFree(hostOf(e.sender.getURL())) ? onInjectCosmeticFilters(e, url, msg) : undefined;
+    b.onHeadersReceived = (d, cb) => onHeadersReceived(d, cb);
+    b.onInjectCosmeticFilters = async (e, url, msg) => (!adFree(hostOf(e.sender.getURL())) ? onInjectCosmeticFilters(e, url, msg) : undefined);
     // Cada script do bloqueador roda no próprio escopo. Soltos, as funções de mesmo nome se sobrescrevem
     // e entram em laço infinito: era o que impedia o player do YouTube de aparecer.
     const cosmetics = b.getCosmeticsFilters.bind(b);
@@ -72,13 +64,6 @@ async function setupBlocker(ses, { onBlocked, onUpload }) {
   }
   enable(engine);
 
-  return {
-    isOn,
-    toggle(url) {
-      const host = hostOf(url);
-      if (!off.delete(host)) off.add(host);
-      fs.writeFile(offFile, JSON.stringify([...off]), { mode: 0o600 }).catch(() => {});
-    },
-  };
+  return {};
 }
 module.exports = { setupBlocker };

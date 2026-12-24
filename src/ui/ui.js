@@ -21,12 +21,11 @@ nav.on('state', (s) => {
   $('reload').setAttribute('aria-label', s.loading ? 'Parar' : 'Recarregar');
 
   const shield = $('shield');
-  shield.disabled = !s.ready || !s.url;
   shield.className = s.blocking ? '' : 'off';
   shield.hidden = !s.url || !s.showShield;
-  $('blocked').textContent = !s.blocking ? 'Desligado' : s.blocked ? `${s.blocked} bloqueado${s.blocked > 1 ? 's' : ''}` : '';
-  shield.setAttribute('aria-label', !s.ready ? 'Sem bloqueador' : s.blocking ? `${s.blocked} bloqueados` : 'Bloqueio desligado');
-  shield.title = s.blocking ? `${s.blocked} bloqueados. Clique para desligar neste site` : 'Bloqueio desligado. Clique para ligar neste site';
+  $('blocked').textContent = s.blocked ? `${s.blocked} bloqueado${s.blocked > 1 ? 's' : ''}` : '';
+  shield.setAttribute('aria-label', !s.ready ? 'Bloqueador carregando' : `${s.blocked} bloqueados`);
+  shield.title = !s.ready ? 'Bloqueador carregando' : `${s.blocked} anúncios e rastreadores bloqueados nesta página`;
 
   const d = s.download;
   $('download').hidden = !d;
@@ -186,7 +185,6 @@ press($('new'), () => nav.cmd('newTab'));
 press($('back'), () => nav.cmd('back'));
 press($('reload'), () => nav.cmd(state.loading ? 'stop' : 'reload'));
 $('retry').onclick = () => nav.cmd('reload');
-$('shield').onclick = () => nav.cmd('toggleBlocking');
 
 // ---------- sugestões e autocompletar ----------
 let items = [];
