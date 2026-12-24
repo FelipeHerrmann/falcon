@@ -9,6 +9,7 @@ const fs = require('node:fs');
 const { toUrl, isWebUrl, SEARCH } = require('./url');
 const os = require('node:os');
 const turbo = require('./turbo');
+const hw = require('./hardware');
 const { popular, popularOrigin, isGoto, isSafeLink, isLiveApp, named, siteLabel, STARTERS, guesses, isSafeVisit, isLikely } = require('./sites');
 const { openHistory } = require('./history');
 const downloads = require('./downloads');
@@ -23,8 +24,17 @@ const showsFavs = () => prefs.favBar && !!favs?.all().length;
 const barHeight = () => prefs.barSize + (showsFavs() ? FAV_BAR : 0); // abas + barra + favoritos
 const SUSPEND_AFTER = Number(process.env.NAV_SUSPEND_MS) || 10 * 60 * 1000;
 // Com RAM sobrando, abas paradas ficam congeladas na memória (voltam na hora) em vez de recarregar.
-const roomy = () => os.freemem() > 4e9;
-const suspendAfter = () => (os.freemem() < 1.5e9 ? Math.min(60000, SUSPEND_AFTER) : roomy() && !process.env.NAV_SUSPEND_MS ? 6 * SUSPEND_AFTER : SUSPEND_AFTER);
+// Quanto cada recurso pode gastar depende do computador (hardware.js) e da memória livre agora.
+const freeMem = () => hw.free();
+const tier = () => hw.load().tier;
+const roomy = () => freeMem() > (tier() === 'forte' ? 4e9 : 3e9);
+const tight = () => freeMem() < (tier() === 'modesto' ? 1.2e9 : 1.5e9); // memória curta: descarrega cedo e não prepara nada
+const suspendAfter = () => {
+  if (tight()) return Math.min(60000, SUSPEND_AFTER);
+  if (process.env.NAV_SUSPEND_MS) return SUSPEND_AFTER;
+  const x = hw.plan().suspendX; // forte: 60 min com sobra; médio: 30; modesto: 5
+  return x >= 1 && !roomy() ? SUSPEND_AFTER : x * SUSPEND_AFTER;
+};
 
 if (process.env.NAV_USER_DATA) app.setPath('userData', process.env.NAV_USER_DATA);
 Menu.setApplicationMenu(null);
@@ -43,7 +53,7 @@ loadPrefs();
 const WEB_PREFS = { sandbox: true, contextIsolation: true, nodeIntegration: false, partition: 'persist:web',
   focusOnNavigation: false, additionalArguments: [`--nav-off=${process.env.NAV_OFF || ''}`, `--nav-video=${process.env.NAV_VIDEO || 'h264'}`] };
 
-const FREEZE_AFTER = Number(process.env.NAV_FREEZE_MS) || 60 * 1000;
+const FREEZE_AFTER = Number(process.env.NAV_FREEZE_MS) || hw.plan().freezeMs; // modesto congela antes, para sobrar processador
 const uploads = new WeakMap(); // última vez que a página enviou um arquivo
 const uploading = (wc) => Date.now() - (uploads.get(wc) || 0) < 5 * 60 * 1000;
 
@@ -241,7 +251,8 @@ function destroyView(tab) {
 
 // ---------- páginas guardadas para Voltar e Avançar ----------
 // A pré-aberta entra no lugar da atual; a atual fica guardada, viva, para voltar na hora.
-const keepAlive = () => (os.freemem() < 2e9 ? 0 : roomy() ? 4 : 2); // páginas vivas para o Voltar e o Avançar
+// Páginas vivas para o Voltar e o Avançar.
+const keepAlive = () => (tight() || (tier() !== 'modesto' && freeMem() < 2e9) ? 0 : roomy() ? hw.plan().keep : Math.min(2, hw.plan().keep));
 const historyOf = (wc) => ({ entries: wc.navigationHistory.getAllEntries(), index: wc.navigationHistory.getActiveIndex() });
 function shelve(tab) {
   const wc = live(tab);
@@ -322,7 +333,7 @@ function warmSpare() {
   if (!turbo.on('aquecer')) return;
   clearTimeout(spareTimer);
   spareTimer = setTimeout(() => {
-    if (spare || quitting || os.freemem() < 1.5e9) return;
+    if (spare || quitting || tight()) return;
     const view = new WebContentsView({ webPreferences: WEB_PREFS });
     view.webContents.loadURL('about:blank').then(() => { spare = view; }, () => view.webContents.close());
   }, 1500);
@@ -419,11 +430,15 @@ const waiting = new Map(); // endereço → agendada, esperando o atraso
 const PRIORITY = { pagina: 0, digitar: 1, mouse: 2 };
 const spaSites = new Set(['https://www.youtube.com', 'https://m.youtube.com', 'https://music.youtube.com']);
 const preOf = (wc) => { for (const p of pool.values()) if (p.view.webContents === wc) return p; return null; };
+// Quantas páginas prontas cabem. Forte usa a sobra sem dó; modesto fica com uma, a do próximo clique.
 function poolLimit() {
-  const free = os.freemem();
-  if (!turbo.on('preabrir') || prefs.speed === 'desligado' || free < 2e9) return 0;
-  if (prefs.speed !== 'maximo' || free < 3e9) return 1;
-  return free > 6e9 ? 6 : 4;
+  const free = freeMem(), t = tier();
+  if (!turbo.on('preabrir') || prefs.speed === 'desligado' || tight()) return 0;
+  if (t === 'modesto') return 1;
+  if (free < 2e9) return 0;
+  if (prefs.speed !== 'maximo' || free < 3e9) return t === 'forte' ? 2 : 1;
+  if (t === 'medio') return free > 5e9 ? 4 : 2;
+  return free > 10e9 ? 10 : free > 6e9 ? 8 : free > 4e9 ? 6 : 3;
 }
 function drop(p) {
   clearTimeout(p.timer); clearTimeout(p.parkTimer);
@@ -517,12 +532,13 @@ let likelyRun = 0;
 async function openLikely(tab, wc, urls) {
   const run = ++likelyRun;
   const still = () => run === likelyRun && shown(tab) && live(tab) === wc && !quitting;
-  const slots = Math.min(poolLimit() - 2, onBattery() ? 1 : 4); // na bateria, só o mais provável
+  // Links prováveis da página: forte até 6, médio 3, modesto 1 (e nenhum na bateria). Sempre sobra vaga para o mouse.
+  const slots = Math.min(poolLimit() - (tier() === 'modesto' ? 0 : 2), onBattery() ? (tier() === 'modesto' ? 0 : 1) : hw.plan().likely);
   if (prefs.speed !== 'maximo' || slots < 1 || !turbo.on('pagina') || spaSites.has(originOf(tab.url)) || wc.isCurrentlyAudible()) return;
   const want = urls.filter((u) => isWebUrl(u) && isLikely(tab.url, u) && u !== tab.url).slice(0, slots);
   dropKind('pagina', new Set(want));
   for (const url of want) {
-    if (!still() || (!pool.has(url) && tab.likely >= 12)) return; // teto por página, para quem rola muito
+    if (!still() || (!pool.has(url) && tab.likely >= hw.plan().likelyCap)) return; // teto por página, para quem rola muito
     if (pool.has(url)) continue;
     while (still() && Date.now() - tab.scrolled < 900) await new Promise((r) => setTimeout(r, 200)); // rolagem primeiro
     if (!still()) return;
@@ -798,7 +814,7 @@ const commands = {
   // Mouse em cima de uma aba suspensa: recarrega antes do clique, sem som. Sem clique, ela volta a dormir em 1 minuto.
   wakeTab: (id) => {
     const tab = findTab(id);
-    if (!tab || tab.view || !tab.url || tab.page || tab.error || shown(tab) || os.freemem() < 2e9) return;
+    if (!tab || tab.view || !tab.url || tab.page || tab.error || shown(tab) || tight() || (tier() !== 'modesto' && freeMem() < 2e9)) return;
     tab.lastActive = Date.now() - Math.max(0, suspendAfter() - 60000);
     wake(tab);
     live(tab)?.setAudioMuted(true);
@@ -986,7 +1002,7 @@ const queries = {
     const { response } = await dialog.showMessageBox(cur().win, { type: 'question', message: `Apagar o histórico de ${host}?`, detail: 'Isso não pode ser desfeito. O login no site continua.', buttons: ['Cancelar', 'Apagar'], defaultId: 0, cancelId: 0 });
     if (response === 1) { hist.removeSite(String(host)); topCache = null; }
   },
-  settings: () => ({ ...Object.fromEntries(Object.keys(OPTIONS).map((k) => [k, prefs[k]])), themes: prefs.themes, startPage: prefs.startPage, startSet: prefs.startSet, bar: BAR, dns: prefs.dns, dnsList: Object.entries(DNS).map(([id, [label]]) => [id, label]), hidden: prefs.hiddenSites.length, version: app.getVersion(), canUpdate: !!updater.kind }),
+  settings: () => ({ ...Object.fromEntries(Object.keys(OPTIONS).map((k) => [k, prefs[k]])), themes: prefs.themes, startPage: prefs.startPage, startSet: prefs.startSet, bar: BAR, dns: prefs.dns, dnsList: Object.entries(DNS).map(([id, [label]]) => [id, label]), hidden: prefs.hiddenSites.length, version: app.getVersion(), canUpdate: !!updater.kind, machine: hw.summary() }),
   // Endereços de abertura, um por linha. Devolve o que ficou gravado e o que não é endereço.
   saveStart: ({ kind, text } = {}) => {
     const good = [], bad = [];
@@ -1327,7 +1343,7 @@ app.whenReady().then(async () => {
   setInterval(look, 6 * 3600000);
   if (!process.env.NAV_JANELA) installer.offer(first.win, prefs, setPref);
   warmSpare();
-  setInterval(() => allTabs().forEach((t) => [...t.back, ...t.fwd].forEach((e) => { if (Date.now() - e.at > (roomy() ? 15 : 5) * 60000) unload(e); })), 60000);
+  setInterval(() => allTabs().forEach((t) => [...t.back, ...t.fwd].forEach((e) => { if (Date.now() - e.at > (roomy() ? hw.plan().keepMin : Math.min(5, hw.plan().keepMin)) * 60000) unload(e); })), 60000);
   setInterval(() => allTabs().filter(canFreeze).forEach((t) => setFrozen(live(t), true)), Math.min(15000, FREEZE_AFTER));
   setInterval(() => allTabs().filter(canSuspend).forEach(suspend), Math.min(30000, SUSPEND_AFTER));
 });

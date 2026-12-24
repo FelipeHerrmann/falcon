@@ -15,6 +15,7 @@ Funciona em Linux de 64 bits (x86_64). Foi testado no Linux Mint com XFCE.
 ## O que tem
 
 - Bloqueador de anúncios e rastreadores, sempre ligado em todos os sites.
+- Se ajusta ao computador: na primeira abertura, lê processador, memória, placa de vídeo, disco e bateria e escolhe um perfil (forte, intermediário ou modesto), que aparece em **Configurações > Velocidade**. Num computador forte, deixa até 10 páginas prontas e as abas vivas por até uma hora; num modesto, gasta só com a página na tela e o próximo clique, e guarda o cache no disco para sobrar RAM. O Vulkan, que libera o vídeo pela placa, só liga com drivers em que funciona bem.
 - Abas paradas congelam e depois saem da memória. Voltam ao clicar, ou antes, ao passar o mouse.
 - Páginas prontas antes do clique: os links em maior destaque, os que o mouse procura e os endereços que você está digitando.
 - Autocompletar com o seu histórico, centenas de sites conhecidos e previsões do Google.
@@ -57,6 +58,7 @@ Isso mantém seus dados. Para apagá-los também, remova `~/.config/navegador-le
 - `npm start`: abre o navegador
 - `npm test`, `npm run funcoes`, `npm run janelas`, `npm run whatsapp`, `npm run youtube-uso`: testes
 - `npm run comparar`: compara 10 sites com o Chrome
+- `NAV_PERFIL=forte|medio|modesto`: força um perfil de computador, para comparar
 - `npm run appimage`: gera o AppImage em `dist/`
 - `NOVA=dist/Falcon-x.y.z-x86_64.AppImage npm run instalacao`: testa a passagem do AppImage instalado para a pasta
 - `npm run instalar`: instala direto do código

@@ -9,20 +9,27 @@ const off = new Set((process.env.NAV_OFF || '').split(','));
 const on = (name) => !off.has(name);
 
 // Cache de páginas em /dev/shm (RAM). Cookies e logins continuam no disco.
+// O tamanho acompanha o computador (hardware.js): forte 1 GB, médio 512 MB. No modesto, a RAM vale mais
+// do que o cache: ele fica no disco, como num navegador comum (o que fica em /dev/shm não volta para o sistema).
 function ramCache() {
-  if (!on('cache') || process.platform !== 'linux') return;
+  if (process.platform !== 'linux') return;
+  const profile = path.join(app.getPath('userData'), 'Partitions', 'web');
+  const names = ['Cache', 'Code Cache'];
+  // Sem cache na RAM: desfaz os atalhos de uma abertura anterior, e o Chromium recria as pastas no disco.
+  const toDisk = () => { for (const name of names) { const link = path.join(profile, name); try { if (fs.lstatSync(link).isSymbolicLink()) fs.unlinkSync(link); } catch { /* não existe */ } } };
+  const mb = require('./hardware').plan().cacheMb;
+  if (!on('cache') || !mb) return toDisk();
   try {
     const { bavail, bsize } = fs.statfsSync('/dev/shm');
-    if (bavail * bsize < 1.5e9) return;
+    if (bavail * bsize < mb * 1024 * 1024 * 3) return toDisk(); // precisa de folga: o /dev/shm é dividido com o sistema
     const userData = app.getPath('userData');
     const id = crypto.createHash('sha256').update(userData).digest('hex').slice(0, 12);
     const base = `/dev/shm/navegador-leve-${process.getuid()}-${id}`;
     fs.mkdirSync(base, { recursive: true, mode: 0o700 });
     const st = fs.lstatSync(base);
     if (!st.isDirectory() || st.uid !== process.getuid() || (st.mode & 0o077)) throw new Error('pasta de cache insegura');
-    const profile = path.join(userData, 'Partitions', 'web');
     fs.mkdirSync(profile, { recursive: true, mode: 0o700 });
-    for (const name of ['Cache', 'Code Cache']) {
+    for (const name of names) {
       const target = path.join(base, name);
       const link = path.join(profile, name);
       fs.mkdirSync(target, { recursive: true, mode: 0o700 });
@@ -31,21 +38,27 @@ function ramCache() {
       if (cur) fs.rmSync(link, { recursive: true });
       fs.symlinkSync(target, link);
     }
-    app.commandLine.appendSwitch('disk-cache-size', String(512 * 1024 * 1024));
-  } catch (e) { console.error('Cache na RAM indisponível:', e.message); }
+    app.commandLine.appendSwitch('disk-cache-size', String(mb * 1024 * 1024));
+  } catch (e) { console.error('Cache na RAM indisponível:', e.message); toDisk(); }
 }
 
-// No Linux, o Chromium só usa a placa para decodificar vídeo (VA-API) com Vulkan ligado.
-// Se a parte gráfica falhar, fica desligado nas próximas aberturas.
+// No Linux, o Chromium só usa a placa para decodificar vídeo (VA-API) com Vulkan ligado. Só liga nos drivers em
+// que ele funciona bem (NVIDIA, AMDGPU, Intel recentes); nos outros fica o OpenGL, que é o padrão do Chromium.
+// Se a parte gráfica falhar, fica desligado até a próxima versão do Falcon, que tenta de novo.
 const gpuFile = () => path.join(app.getPath('userData'), 'sem-vulkan');
 function gpu() {
-  if (!on('vulkan') || process.platform !== 'linux' || fs.existsSync(gpuFile())) return;
+  if (!on('vulkan') || process.platform !== 'linux' || !require('./hardware').load().vulkan) return;
+  const failed = (() => { try { return fs.readFileSync(gpuFile(), 'utf8'); } catch { return null; } })();
+  if (failed !== null) {
+    if (failed.startsWith(app.getVersion() + ' ')) return; // falhou nesta versão
+    try { fs.rmSync(gpuFile()); } catch { /* sem disco */ } // versão nova: tenta de novo
+  }
   app.commandLine.appendSwitch('use-angle', 'vulkan');
   app.commandLine.appendSwitch('enable-features', 'Vulkan,DefaultANGLEVulkan,VulkanFromANGLE');
   app.on('child-process-gone', (_e, d) => {
     if (d.type !== 'GPU' || ['clean-exit', 'killed'].includes(d.reason)) return;
-    console.error('Falha gráfica; Vulkan desligado na próxima abertura:', d.reason);
-    try { fs.writeFileSync(gpuFile(), d.reason); } catch { /* sem disco */ }
+    console.error('Falha gráfica; Vulkan desligado até a próxima versão:', d.reason);
+    try { fs.writeFileSync(gpuFile(), `${app.getVersion()} ${d.reason}`); } catch { /* sem disco */ }
   });
 }
 
