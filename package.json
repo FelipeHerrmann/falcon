@@ -3,6 +3,7 @@
   "version": "1.7.0",
   "private": true,
   "description": "Navegador para Linux com bloqueador de anúncios e abas que não pesam",
+  "desktopName": "navegador-leve.desktop",
   "main": "src/main.js",
   "scripts": {
     "setup": "npx -y node@22 node_modules/electron/install.js",

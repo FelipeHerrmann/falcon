@@ -2,7 +2,7 @@
 require('node:module').enableCompileCache?.();
 // Aberto por um terminal que depois fechou, um simples aviso no console viraria uma janela de erro.
 for (const out of [process.stdout, process.stderr]) out.on('error', () => {});
-const { app, BaseWindow, WebContentsView, Menu, clipboard, dialog, ipcMain, nativeTheme, screen, session } = require('electron');
+const { app, BaseWindow, WebContentsView, Menu, clipboard, dialog, ipcMain, nativeImage, nativeTheme, screen, session } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { setupBlocker } = require('./blocker');
@@ -45,6 +45,9 @@ const uploads = new WeakMap(); // última vez que a página enviou um arquivo
 const uploading = (wc) => Date.now() - (uploads.get(wc) || 0) < 5 * 60 * 1000;
 
 let win, ui, blocker, hist;
+// Ícone do Falcon na barra de tarefas, no Alt+Tab e nos popups (sem ele, o Linux mostra o do Electron).
+let logo;
+const falconIcon = () => (logo ??= nativeImage.createFromPath(path.join(__dirname, 'icon.png')));
 let tabs = [];
 let activeId = null;
 let nextId = 1;
@@ -1034,7 +1037,7 @@ app.on('web-contents-created', (_e, wc) => {
     if (wc === ui?.webContents || preOf(wc)) return { action: 'deny' };
     // Popups de verdade (login com Google etc.) precisam manter a ligação com a página.
     if (disposition === 'new-window' && (isWebUrl(url) || url === 'about:blank')) {
-      return { action: 'allow', overrideBrowserWindowOptions: { parent: win, width: 520, height: 680, autoHideMenuBar: true, webPreferences: WEB_PREFS } };
+      return { action: 'allow', overrideBrowserWindowOptions: { parent: win, icon: falconIcon(), width: 520, height: 680, autoHideMenuBar: true, webPreferences: WEB_PREFS } };
     }
     if (isWebUrl(url)) {
       createTab({ url, background: disposition === 'background-tab', after: tabs.find((t) => live(t) === wc) });
@@ -1132,7 +1135,7 @@ app.whenReady().then(async () => {
 
   const area = screen.getPrimaryDisplay().workAreaSize;
   const place = startPlace(area);
-  win = new BaseWindow({ width: Math.min(1280, area.width), height: Math.min(820, area.height), minWidth: 480, minHeight: 320, title: 'Falcon', backgroundColor: prefs.themes.find((t) => t.id === prefs.color)?.bg || prefs.color === 'void' ? prefs.themes.find((t) => t.id === prefs.color)?.bg || '#000' : nativeTheme.shouldUseDarkColors ? '#131315' : '#f8f7f5', ...place.bounds, frame: false, fullscreen: place.full });
+  win = new BaseWindow({ width: Math.min(1280, area.width), height: Math.min(820, area.height), minWidth: 480, minHeight: 320, title: 'Falcon', icon: falconIcon(), backgroundColor: prefs.themes.find((t) => t.id === prefs.color)?.bg || prefs.color === 'void' ? prefs.themes.find((t) => t.id === prefs.color)?.bg || '#000' : nativeTheme.shouldUseDarkColors ? '#131315' : '#f8f7f5', ...place.bounds, frame: false, fullscreen: place.full });
   ui = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'ui/preload.js'), sandbox: true, contextIsolation: true } });
   win.contentView.addChildView(ui);
   ui.webContents.on('will-navigate', (e) => e.preventDefault());
