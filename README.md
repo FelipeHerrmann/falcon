@@ -8,6 +8,8 @@ Navegador para Linux feito para ser leve: bloqueia anúncios, suspende abas para
 2. Permita a execução: botão direito no arquivo > **Propriedades** > **Permissões** > permitir executar como programa. Ou, no terminal, `chmod +x Falcon-*.AppImage`.
 3. Abra com dois cliques e escolha **Instalar**. Ele vai para o menu de aplicativos, sem pedir senha.
 
+O Falcon se instala descompactado em `~/.local/opt/navegador-leve`, porque assim abre em menos da metade do tempo do AppImage. Ocupa uns 280 MB. Quem instalou uma versão até a 1.8 passa para a pasta sozinho, na primeira abertura depois de atualizar, e os atalhos antigos continuam funcionando.
+
 Funciona em Linux de 64 bits (x86_64). Foi testado no Linux Mint com XFCE.
 
 ## O que tem
@@ -38,13 +40,13 @@ Atalhos: `Ctrl+T` nova aba, `Ctrl+D` guarda nos favoritos, `Ctrl+Shift+B` mostra
 Algumas distribuições, como o Ubuntu 24.04 e mais novos, impedem o isolamento das páginas em programas baixados. O Falcon avisa e não abre sem você confirmar. O mais seguro é instalar, criar uma regra do AppArmor só para ele e abrir de novo pelo menu (ainda não testei esta regra num Ubuntu):
 
 ```bash
-printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile falcon @{HOME}/.local/opt/falcon/Falcon.AppImage flags=(unconfined) {\n  userns,\n}\n' | sudo tee /etc/apparmor.d/falcon && sudo apparmor_parser -r /etc/apparmor.d/falcon
+printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile falcon @{HOME}/.local/opt/navegador-leve/app/navegador-leve flags=(unconfined) {\n  userns,\n}\n' | sudo tee /etc/apparmor.d/falcon && sudo apparmor_parser -r /etc/apparmor.d/falcon
 ```
 
 ### Desinstalar
 
 ```bash
-rm -r ~/.local/opt/falcon ~/.local/share/applications/navegador-leve.desktop ~/.local/share/icons/hicolor/scalable/apps/falcon-navegador.svg
+rm -rf ~/.local/opt/navegador-leve ~/.local/opt/falcon ~/.local/share/applications/navegador-leve.desktop ~/.local/share/icons/hicolor/scalable/apps/falcon-navegador.svg
 ```
 
 Isso mantém seus dados. Para apagá-los também, remova `~/.config/navegador-leve`.
@@ -56,6 +58,7 @@ Isso mantém seus dados. Para apagá-los também, remova `~/.config/navegador-le
 - `npm test`, `npm run funcoes`, `npm run janelas`, `npm run whatsapp`, `npm run youtube-uso`: testes
 - `npm run comparar`: compara 10 sites com o Chrome
 - `npm run appimage`: gera o AppImage em `dist/`
+- `NOVA=dist/Falcon-x.y.z-x86_64.AppImage npm run instalacao`: testa a passagem do AppImage instalado para a pasta
 - `npm run instalar`: instala direto do código
 
 Fontes embutidas: Inter, Manrope, Outfit, Space Grotesk, JetBrains Mono e Lora (SIL Open Font License, textos em `src/ui/fontes`).

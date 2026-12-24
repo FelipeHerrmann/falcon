@@ -6,7 +6,7 @@ const { createHash } = require('node:crypto');
 const fs = require('original-fs'); // o fs do Electron trata .asar como pasta e não consegue apagar
 const os = require('node:os');
 const path = require('node:path');
-const { image, newer, installedAt } = require('./instalar');
+const { image, folder, newer, installedAt, extract } = require('./instalar');
 
 const test = /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.NAV_ATUALIZAR || '') ? process.env.NAV_ATUALIZAR : ''; // só para testes locais
 const RELEASES = test || 'https://github.com/FelipeHerrmann/falcon/releases';
@@ -14,7 +14,6 @@ const RELEASES = test || 'https://github.com/FelipeHerrmann/falcon/releases';
 const LATEST = `${RELEASES}/latest/download/SHA256SUMS.txt`;
 const MAX = 500e6;
 
-const folder = path.join(os.homedir(), '.local/opt/navegador-leve'); // instalação feita pelo código (npm run instalar)
 const kind = image ? 'appimage' : process.execPath.startsWith(folder + path.sep) ? 'pasta' : '';
 const place = kind === 'appimage' ? image : folder;
 const next = `${place}.novo`, old = `${place}.antigo`, part = `${place}.baixando`;
@@ -81,21 +80,9 @@ async function download() {
     set({ status: 'erro', error: e.name === 'AbortError' ? 'A conexão parou' : e.message });
   } finally { busy = false; }
 }
-// Instalação em pasta: abre o AppImage e mantém o mesmo caminho do atalho.
+// Instalação em pasta: abre o AppImage baixado na pasta nova, que entra no lugar da atual ao fechar.
 async function unpack() {
-  await fs.promises.mkdir(next);
-  await new Promise((ok, no) => execFile(part, ['--appimage-extract'], { cwd: next, maxBuffer: 64e6 }, (e) => (e ? no(new Error('Não foi possível abrir o arquivo baixado')) : ok())));
-  await fs.promises.rename(path.join(next, 'squashfs-root'), path.join(next, 'app'));
-  await fs.promises.access(path.join(next, 'app/navegador-leve'), fs.constants.X_OK);
-  await fs.promises.writeFile(path.join(next, 'navegador-leve'), `#!/bin/sh
-# Em HD, ler o programa inteiro em sequência antes de abrir é mais rápido do que aos pedaços.
-app="$(dirname "$(readlink -f "$0")")/app"
-na_ram=$(vmtouch "$app/navegador-leve" 2>/dev/null | awk '/Resident Pages/ { gsub("%", "", $NF); print int($NF) }')
-if [ "\${na_ram:-0}" -lt 60 ]; then
-  cat "$app/navegador-leve" "$app/resources.pak" "$app/icudtl.dat" "$app"/*.bin "$app"/*.so "$app/locales/pt-BR.pak" "$app/resources/app.asar" >/dev/null 2>&1
-fi
-exec "$app/navegador-leve" "$@"
-`, { mode: 0o755 });
+  await extract(part, next, found.version);
   await remove(part);
 }
 // Chamado quando o navegador está saindo. O AppImage é trocado na hora (o que está aberto continua válido).

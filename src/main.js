@@ -5,7 +5,7 @@ for (const out of [process.stdout, process.stderr]) out.on('error', () => {});
 const { app, BaseWindow, WebContentsView, Menu, clipboard, dialog, ipcMain, nativeImage, nativeTheme, screen, session } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
-const { setupBlocker } = require('./blocker');
+// O bloqueador (o maior módulo) só é carregado depois que a janela e a barra já estão subindo.
 const { toUrl, isWebUrl, SEARCH } = require('./url');
 const os = require('node:os');
 const turbo = require('./turbo');
@@ -22,6 +22,9 @@ const FAV_BAR = 30; // mesmo valor no ui.css
 const showsFavs = () => prefs.favBar && !!favs?.all().length;
 const barHeight = () => prefs.barSize + (showsFavs() ? FAV_BAR : 0); // abas + barra + favoritos
 const SUSPEND_AFTER = Number(process.env.NAV_SUSPEND_MS) || 10 * 60 * 1000;
+// Com RAM sobrando, abas paradas ficam congeladas na memória (voltam na hora) em vez de recarregar.
+const roomy = () => os.freemem() > 4e9;
+const suspendAfter = () => (os.freemem() < 1.5e9 ? Math.min(60000, SUSPEND_AFTER) : roomy() && !process.env.NAV_SUSPEND_MS ? 6 * SUSPEND_AFTER : SUSPEND_AFTER);
 
 if (process.env.NAV_USER_DATA) app.setPath('userData', process.env.NAV_USER_DATA);
 Menu.setApplicationMenu(null);
@@ -173,7 +176,8 @@ function createTab({ url = '', title = '', icon = '', background = false, load =
     loading: false, error: null, blocked: 0, lastActive: Date.now(),
     likely: 0, scrolled: 0, back: [], fwd: [], page, recorded: restored ? url : '', typed: false,
   };
-  if (!url && !page) preconnect(SEARCH); // nova aba: deixa o buscador conectado
+  // Nova aba: deixa conectados o buscador e os sites mais visitados, que costumam ser o próximo passo.
+  if (!url && !page) { preconnect(SEARCH); for (const it of topSites().slice(0, 4)) preconnect(it.url); }
   const at = after && tabs.includes(after) ? tabs.indexOf(after) + 1 : tabs.length;
   tabs.splice(at, 0, tab);
   if (!background) activate(tab.id);
@@ -237,7 +241,7 @@ function destroyView(tab) {
 
 // ---------- páginas guardadas para Voltar e Avançar ----------
 // A pré-aberta entra no lugar da atual; a atual fica guardada, viva, para voltar na hora.
-const KEEP_ALIVE = 2;
+const keepAlive = () => (os.freemem() < 2e9 ? 0 : roomy() ? 4 : 2); // páginas vivas para o Voltar e o Avançar
 const historyOf = (wc) => ({ entries: wc.navigationHistory.getAllEntries(), index: wc.navigationHistory.getActiveIndex() });
 function shelve(tab) {
   const wc = live(tab);
@@ -264,7 +268,7 @@ function unload(entry) {
 }
 function trim(tab) {
   const all = [...tab.back, ...tab.fwd].filter((e) => e.view).sort((a, b) => b.at - a.at);
-  all.slice(os.freemem() < 2e9 ? 0 : KEEP_ALIVE).forEach(unload);
+  all.slice(keepAlive()).forEach(unload);
 }
 function dropForward(tab) { tab.fwd.forEach(unload); tab.fwd = []; }
 function unshelve(tab, entry) {
@@ -308,7 +312,7 @@ function canFreeze(tab) {
 function canSuspend(tab) {
   const wc = live(tab);
   return wc && !shown(tab) && !tab.loading && !tab.usesDevices &&
-    !uploading(wc) && !wc.isCurrentlyAudible() && !wc.isDevToolsOpened() && Date.now() - tab.lastActive > (os.freemem() < 1.5e9 ? Math.min(60000, SUSPEND_AFTER) : SUSPEND_AFTER);
+    !uploading(wc) && !wc.isCurrentlyAudible() && !wc.isDevToolsOpened() && Date.now() - tab.lastActive > suspendAfter();
 }
 
 // Mantém uma aba vazia já aberta na RAM, pronta para a próxima navegação.
@@ -557,13 +561,20 @@ function takePre(url) {
   setFrozen(p.view.webContents, false);
   return p;
 }
+// Os mais visitados mudam devagar: a consulta (que percorre o histórico inteiro) vale por um minuto.
+let topCache = null;
+function topSites() {
+  if (!hist) return [];
+  if (!topCache || Date.now() - topCache.at > 60000) topCache = { at: Date.now(), list: hist.top() };
+  return topCache.list;
+}
 const goodIcon = (icons) => icons.find((u) => /^(https:|data:image\/)/.test(u) && u.length < 20000) || '';
 
 function landed(tab, url, code) {
   const wc = live(tab);
   Object.assign(tab, { url, title: wc.getTitle() || url });
   if (isWebUrl(url) && !isGoto(url) && url !== tab.recorded && !(code >= 400)) {
-    if (prefs.keep !== 'nunca') hist.visit(url, tab.typed);
+    if (prefs.keep !== 'nunca') { hist.visit(url, tab.typed); topCache = null; }
     if (wc.getTitle()) hist.title(url, wc.getTitle());
     if (tab.icon) hist.icon(url, tab.icon);
   }
@@ -788,14 +799,14 @@ const commands = {
   wakeTab: (id) => {
     const tab = findTab(id);
     if (!tab || tab.view || !tab.url || tab.page || tab.error || shown(tab) || os.freemem() < 2e9) return;
-    tab.lastActive = Date.now() - Math.max(0, SUSPEND_AFTER - 60000);
+    tab.lastActive = Date.now() - Math.max(0, suspendAfter() - 60000);
     wake(tab);
     live(tab)?.setAudioMuted(true);
     push();
   },
   // Mouse parado num atalho ou numa sugestão.
   hint: (url) => { if (isWebUrl(url) && isSafeVisit(url)) prerender(url); },
-  removeHistory: (urls) => { for (const url of [urls].flat().slice(0, 1000)) hist.remove(String(url)); },
+  removeHistory: (urls) => { for (const url of [urls].flat().slice(0, 1000)) hist.remove(String(url)); topCache = null; },
   setting: ({ name, value } = {}) => {
     if (name === 'dns' && Object.hasOwn(DNS, value)) { prefs.dnsEscolhido = true; setPref('dns', value); applyDns(); }
     else if (accepts(name, value)) setPref(name, value);
@@ -939,6 +950,7 @@ async function clearHistoryDialog() {
   if (response === 2) hist.removeSince(new Date().setHours(0, 0, 0, 0));
   if (response === 3) hist.removeSince(Date.now() - 7 * 86400000);
   if (response === 4) hist.clear();
+  topCache = null;
 }
 const queries = {
   suggest: (text) => {
@@ -964,7 +976,7 @@ const queries = {
   top: () => {
     if (!prefs.showSites) return [];
     const shown = (it) => !prefs.hiddenSites.includes(it.url);
-    const seen = hist.top().map((it) => ({ ...it, title: siteLabel(it.title) }));
+    const seen = topSites().map((it) => ({ ...it, title: siteLabel(it.title) }));
     const extra = STARTERS.filter(([, url]) => !seen.some((it) => it.url === url)).map(([title, url]) => ({ title, url, icon: '' }));
     return [...seen, ...extra].filter(shown).slice(0, 8);
   },
@@ -977,7 +989,7 @@ const queries = {
   },
   removeSite: async (host) => {
     const { response } = await dialog.showMessageBox(cur().win, { type: 'question', message: `Apagar o histórico de ${host}?`, detail: 'Isso não pode ser desfeito. O login no site continua.', buttons: ['Cancelar', 'Apagar'], defaultId: 0, cancelId: 0 });
-    if (response === 1) hist.removeSite(String(host));
+    if (response === 1) { hist.removeSite(String(host)); topCache = null; }
   },
   settings: () => ({ ...Object.fromEntries(Object.keys(OPTIONS).map((k) => [k, prefs[k]])), themes: prefs.themes, startPage: prefs.startPage, startSet: prefs.startSet, bar: BAR, dns: prefs.dns, dnsList: Object.entries(DNS).map(([id, [label]]) => [id, label]), hidden: prefs.hiddenSites.length, version: app.getVersion(), canUpdate: !!updater.kind }),
   // Endereços de abertura, um por linha. Devolve o que ficou gravado e o que não é endereço.
@@ -1126,7 +1138,7 @@ const startColor = () => prefs.themes.find((t) => t.id === prefs.color)?.bg || p
 function makeWindow(bounds = {}) {
   const area = screen.getPrimaryDisplay().workAreaSize;
   const win = new BaseWindow({ width: Math.min(1280, area.width), height: Math.min(820, area.height), minWidth: 480, minHeight: 320, title: 'Falcon', icon: falconIcon(), backgroundColor: startColor(), ...bounds, frame: false });
-  const ui = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'ui/preload.js'), sandbox: true, contextIsolation: true } });
+  const ui = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'ui/preload.js'), sandbox: true, contextIsolation: true, spellcheck: false, v8CacheOptions: 'bypassHeatCheck' } });
   const w = { win, ui, tabs: [], activeId: null, pageFullscreen: false, wasFullscreen: false, overlay: 0, pushTimer: null, lastPush: 0 };
   windows.push(w);
   here = w;
@@ -1253,6 +1265,11 @@ app.on('second-instance', (_e, argv) => {
 
 app.whenReady().then(async () => {
   if (!installer.safeToRun()) return app.exit(0);
+  // A janela e a barra primeiro: o processo da barra sobe enquanto o resto se prepara.
+  const area = screen.getPrimaryDisplay().workAreaSize;
+  const place = startPlace(area);
+  const first = makeWindow({ ...place.bounds, fullscreen: place.full });
+  if (place.max && !place.full) first.win.maximize();
   const web = session.fromPartition('persist:web');
   UA.full = web.getUserAgent();
   UA.plain = UA.full.replace(/ (Electron|navegador-leve)\/\S+/g, '').replace(/(Chrome\/\d+)[\d.]+/, '$1.0.0.0'); // versão reduzida, como todo Chromium
@@ -1290,15 +1307,11 @@ app.whenReady().then(async () => {
   // O DNS do Chromium avisa quais sites aceitam HTTP/3 já na primeira visita.
   if (turbo.on('dns')) applyDns();
 
-  const area = screen.getPrimaryDisplay().workAreaSize;
-  const place = startPlace(area);
-  const first = makeWindow({ ...place.bounds, fullscreen: place.full });
-  if (place.max && !place.full) first.win.maximize();
   app.on('will-quit', () => { if (prefs.keep === 'sair') hist.clear(); hist.close(); updater.finish(); });
   layout();
   const uiReady = first.ready;
 
-  const blockerReady = !turbo.on('bloqueio') ? Promise.resolve() : setupBlocker(web, {
+  const blockerReady = !turbo.on('bloqueio') ? Promise.resolve() : require('./blocker').setupBlocker(web, {
     onUpload: (wc) => uploads.set(wc, Date.now()),
     onBlocked: (wc) => {
       const tab = tabOf(wc);
@@ -1319,7 +1332,7 @@ app.whenReady().then(async () => {
   setInterval(look, 6 * 3600000);
   if (!process.env.NAV_JANELA) installer.offer(first.win, prefs, setPref);
   warmSpare();
-  setInterval(() => allTabs().forEach((t) => [...t.back, ...t.fwd].forEach((e) => { if (Date.now() - e.at > 5 * 60000) unload(e); })), 60000);
+  setInterval(() => allTabs().forEach((t) => [...t.back, ...t.fwd].forEach((e) => { if (Date.now() - e.at > (roomy() ? 15 : 5) * 60000) unload(e); })), 60000);
   setInterval(() => allTabs().filter(canFreeze).forEach((t) => setFrozen(live(t), true)), Math.min(15000, FREEZE_AFTER));
   setInterval(() => allTabs().filter(canSuspend).forEach(suspend), Math.min(30000, SUSPEND_AFTER));
 });
