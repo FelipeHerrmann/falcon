@@ -1,6 +1,6 @@
 {
   "name": "navegador-leve",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "private": true,
   "description": "Navegador para Linux com bloqueador de anúncios e abas que não pesam",
   "desktopName": "navegador-leve.desktop",
