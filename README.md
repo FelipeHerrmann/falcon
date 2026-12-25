@@ -17,7 +17,7 @@ Funciona em Linux de 64 bits (x86_64). Foi testado no Linux Mint com XFCE.
 - Bloqueador de anúncios e rastreadores, sempre ligado em todos os sites.
 - Se ajusta ao computador: na primeira abertura, lê processador, memória, placa de vídeo, disco e bateria e escolhe um perfil (forte, intermediário ou modesto), que aparece em **Configurações > Velocidade**. Num computador forte, deixa até 10 páginas prontas e as abas vivas por até uma hora; num modesto, gasta só com a página na tela e o próximo clique, e guarda o cache no disco para sobrar RAM. O Vulkan, que libera o vídeo pela placa, só liga com drivers em que funciona bem.
 - Abas paradas congelam e depois saem da memória. Voltam ao clicar, ou antes, ao passar o mouse.
-- Páginas prontas antes do clique: os links em maior destaque, os que o mouse procura e os endereços que você está digitando.
+- Páginas prontas antes do clique: os links em maior destaque, os que o mouse procura, os endereços que você está digitando e as pesquisas do Google.
 - Autocompletar com o seu histórico, centenas de sites conhecidos e previsões do Google.
 - Oito temas, nos modos claro e escuro, incluindo o Void, de preto puro. Também dá para trocar a fonte e o relógio e ajustar a altura da barra.
 - Temas próprios: você escolhe as cores do fundo, das abas, do texto e do destaque.
@@ -36,7 +36,7 @@ Atalhos: `Ctrl+T` nova aba, `Ctrl+N` nova janela, `Ctrl+Shift+T` reabre a aba fe
 - **Atualizações:** o Falcon procura versões novas neste repositório ao abrir e a cada 6 horas, e avisa na barra. Dá para baixar sozinho ou desligar nas configurações. As correções de segurança do Chromium dependem de sair uma versão nova do Falcon: para banco e contas importantes, prefira um navegador com equipe dedicada. Versões até a 1.1.0 não têm esse recurso e precisam ser trocadas à mão uma vez.
 - **Não tem** extensões, senhas salvas nem sincronização. Sites com DRM, como a Netflix, não funcionam.
 - **Pré-abertura:** um site pode ser acessado sem você clicar, o que gasta mais RAM e internet. Na bateria ele adianta menos. Bancos, e-mail e links que parecem comprar, sair ou apagar ficam de fora. Dá para reduzir ou desligar em **Menu > Configurações e temas**.
-- **Previsões do Google:** o que você digita na barra é enviado ao Google para receber sugestões, sem os cookies da sua conta. Endereços completos, e-mails, números longos e textos com cara de senha não são enviados. Dá para desligar nas configurações.
+- **Previsões do Google:** o que você digita na barra é enviado ao Google para receber sugestões, sem os cookies da sua conta. Quando parece uma pesquisa, o Falcon também abre o resultado escondido antes do Enter; essa parte é uma pesquisa comum, com a sua conta, e pode aparecer na sua atividade do Google. Endereços completos, e-mails, números longos e textos com cara de senha não são enviados. Dá para desligar nas configurações.
 - **Seus dados** ficam só no computador, em `~/.config/navegador-leve` (nome interno do projeto).
 
 ### "Este sistema bloqueia a proteção do navegador"

@@ -101,7 +101,7 @@ function free() {
 
 // O que cada perfil pode gastar. Os números em bytes valem para a memória livre no momento.
 const TIERS = {
-  forte: { likely: 6, likelyCap: 20, keep: 6, keepMin: 15, freezeMs: 60000, cacheMb: 1024 },
+  forte: { likely: 8, likelyCap: 30, keep: 6, keepMin: 15, freezeMs: 60000, cacheMb: 1024 },
   medio: { likely: 3, likelyCap: 12, keep: 3, keepMin: 10, freezeMs: 60000, cacheMb: 512 },
   modesto: { likely: 1, likelyCap: 6, keep: 1, keepMin: 3, suspendX: 0.5, freezeMs: 30000, cacheMb: 0 },
 };

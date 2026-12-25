@@ -66,10 +66,10 @@ if (!off.includes('pagina') && process.isMainFrame && location.protocol === 'htt
     if (urls.length && urls.join() !== sent) { sent = urls.join(); ipcRenderer.send('provaveis', urls); }
   };
   const soon = (ms) => { clearTimeout(timer); timer = setTimeout(() => requestIdleCallback(look, { timeout: 1500 }), ms); };
-  if (document.readyState === 'complete') soon(1000); else addEventListener('load', () => soon(1000));
+  if (document.readyState === 'complete') soon(300); else addEventListener('load', () => soon(300));
   let told = 0;
-  addEventListener('scroll', () => { soon(900); const now = Date.now(); if (now - told > 300) { told = now; ipcRenderer.send('rolando'); } }, { passive: true });
-  ipcRenderer.on('olhar', () => { sent = ''; soon(500); });
+  addEventListener('scroll', () => { soon(500); const now = Date.now(); if (now - told > 300) { told = now; ipcRenderer.send('rolando'); } }, { passive: true });
+  ipcRenderer.on('olhar', () => { sent = ''; soon(200); });
 }
 
 // Ao parar o mouse num link do mesmo site, busca a página antes do clique.

@@ -6,8 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const KEEP = 30; // dias
-// O que levou a preparar a página: links em destaque, texto digitado ou mouse.
-const KINDS = ['pagina', 'digitar', 'mouse'];
+// O que levou a preparar a página: links em destaque, endereço digitado, pesquisa ou mouse.
+const KINDS = ['pagina', 'digitar', 'pesquisa', 'mouse'];
 // prontas: usada já carregada; carregando: usada antes de terminar; sobras: ninguém abriu; falhas: não deu para usar.
 const RESULTS = ['prontas', 'carregando', 'sobras', 'falhas'];
 const file = () => path.join(app.getPath('userData'), 'acertos.json');

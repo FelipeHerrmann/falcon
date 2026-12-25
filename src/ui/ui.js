@@ -213,10 +213,12 @@ function closeSuggest() {
   $('suggest').hidden = true; items = []; picked = -1;
   nav.cmd('overlay', 0);
 }
+// Apontada com o mouse ou com as setas: já começa a abrir.
+const ahead = (it) => (it.kind === 'search' ? nav.cmd('hintSearch', it.title) : nav.cmd('hint', it.url));
 function pick(i) {
   picked = i;
   [...$('suggest').children].forEach((el, n) => el.setAttribute('aria-selected', String(n === i)));
-  if (items[i]) address.value = items[i].url || items[i].title;
+  if (items[i]) { address.value = items[i].url || items[i].title; ahead(items[i]); }
 }
 function open(it) { if (it.kind === 'search') nav.cmd('search', it.title); else nav.cmd('openUrl', it.url); }
 let completed = null; // completado com um site que ainda não conhecemos: guarda o endereço certo
@@ -232,7 +234,7 @@ function drawSuggest() {
   $('suggest').replaceChildren(...items.map((it) => {
     const el = row(it);
     el.setAttribute('role', 'option');
-    if (it.url) el.onmouseenter = () => nav.cmd('hint', it.url);
+    el.onmouseenter = () => ahead(it);
     el.onmousedown = (ev) => { ev.preventDefault(); editing = false; closeSuggest(); open(it); };
     return el;
   }));
@@ -570,7 +572,7 @@ async function drawSettings() {
   const hitsCard = () => {
     const box = card('Páginas preparadas nos últimos 30 dias');
     const pct = (a, b) => `${Math.round((a / b) * 100)}%`, pages = (n) => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'página' : 'páginas'}`;
-    const names = { pagina: 'Links em destaque', digitar: 'Ao digitar', mouse: 'Pelo mouse' };
+    const names = { pagina: 'Links em destaque', digitar: 'Ao digitar um site', pesquisa: 'Pesquisas do Google', mouse: 'Pelo mouse' };
     const draw = (h) => {
       const rows = !h.made ? [line('grade', 'Ainda sem contagem', 'Aparece depois que o Falcon preparar a primeira página', '')] : [
         line('grade', `${pct(h.used, h.made)} foram abertas`, `${pages(h.made)}: ${h.used} com uso, ${h.made - h.used - h.failed} sem uso, ${h.failed} com falha`, button('Zerar', async () => draw(await nav.ask('clearHits')))),
@@ -627,7 +629,7 @@ async function drawSettings() {
         line('relogio', 'Guardar histórico', 'Prazos novos apagam o que for mais antigo na próxima abertura', menu('keep', [['sempre', 'Sempre'], ['90', 'Por 90 dias'], ['30', 'Por 30 dias'], ['7', 'Por 7 dias'], ['sair', 'Apagar tudo ao fechar'], ['nunca', 'Não guardar novas visitas']], 'Guardar histórico')),
         line('lixo', 'Apagar histórico', 'Escolha o período', danger('Apagar…', () => nav.ask('clearHistory')))),
       card('Sites e pesquisa',
-        line('busca', 'Previsões do Google', 'Envia ao Google o que você digita na barra, para sugerir sites e pesquisas', check('suggestions', 'Previsões do Google')),
+        line('busca', 'Previsões do Google', 'Envia ao Google o que você digita na barra, para sugerir sites e já deixar a pesquisa aberta. Ela pode aparecer na atividade da sua conta Google', check('suggestions', 'Previsões do Google')),
         line('biscoito', 'Cookies e dados dos sites', 'Sai de todas as contas', danger('Limpar…', async (e) => { const b = e.target; if (await nav.ask('clearData')) b.textContent = 'Limpo'; })))]],
     ['downloads', 'Downloads', 'Onde os arquivos baixados ficam', () => [card('',
       dirLine,

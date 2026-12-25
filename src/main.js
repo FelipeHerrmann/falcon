@@ -422,6 +422,7 @@ function wake(tab) {
 
 function navigate(input) {
   let url = named(input)?.url || toUrl(input);
+  if (url) url = readySearch(url);
   const tab = active();
   if (!url || !tab) return;
   // Vai direto ao endereço certo do site (com ou sem www) e evita um redirecionamento.
@@ -456,7 +457,7 @@ function adopt(tab, url) {
   wire(tab, wc);
   wc.setAudioMuted(false);
   if (p.landed) landed(tab, p.landed, 200);
-  dropKind('pagina'); dropKind('digitar');
+  dropKind('pagina'); dropKind('digitar'); dropKind('pesquisa');
   if (!wc.isLoading()) wc.send('olhar');
   trim(tab);
   return true;
@@ -465,7 +466,7 @@ function adopt(tab, url) {
 // Páginas prontas, fora da vista: as que você provavelmente vai abrir. Quantas cabem depende da RAM livre.
 const pool = new Map(); // endereço → página
 const waiting = new Map(); // endereço → agendada, esperando o atraso
-const PRIORITY = { pagina: 0, digitar: 1, mouse: 2 };
+const PRIORITY = { pagina: 0, digitar: 1, pesquisa: 1, mouse: 2 };
 const spaSites = new Set(['https://www.youtube.com', 'https://m.youtube.com', 'https://music.youtube.com']);
 const preOf = (wc) => { for (const p of pool.values()) if (p.view.webContents === wc) return p; return null; };
 // Quantas páginas prontas cabem. Forte usa a sobra sem dó; modesto fica com uma, a do próximo clique.
@@ -473,11 +474,11 @@ function poolLimit() {
   const free = freeMem(), t = tier();
   if (!turbo.on('preabrir') || prefs.speed === 'desligado' || tight()) return 0;
   if (t === 'modesto') return 1;
-  if (free >= 2e9 && onBattery()) return prefs.speed === 'maximo' ? 2 : 1;
+  if (free >= 2e9 && onBattery()) return prefs.speed === 'maximo' ? 4 : 1;
   if (free < 2e9) return 0;
   if (prefs.speed !== 'maximo' || free < 3e9) return t === 'forte' ? 2 : 1;
   if (t === 'medio') return free > 5e9 ? 4 : 2;
-  return free > 10e9 ? 10 : free > 6e9 ? 8 : free > 4e9 ? 6 : 3;
+  return free > 10e9 ? 12 : free > 6e9 ? 10 : free > 4e9 ? 6 : 3;
 }
 function drop(p) {
   if (!p.counted) { p.counted = true; hits.page(p.why, p.failed ? 'falhas' : 'sobras'); }
@@ -526,9 +527,10 @@ function prerender(url, { delay = 60, referrer = '', from = null, kind = 'mouse'
   if (pool.has(url)) { have.kind = kind; have.at = Date.now(); return; }
   if (have) clearTimeout(have.timer);
   if (kind === 'mouse') {
-    // O alvo mudou: o que ainda carregava para o alvo anterior para já; das prontas, fica só a mais recente.
+    // O alvo mudou: o que ainda carregava para o alvo anterior para já; das prontas, ficam as mais recentes.
     const old = [...pool.values()].filter((p) => p.kind === 'mouse').sort((a, b) => b.at - a.at);
-    old.forEach((p, i) => { if (!p.done || i > 0) drop(p); });
+    const keep = tier() === 'forte' && prefs.speed === 'maximo' ? 3 : 1;
+    old.forEach((p, i) => { if (!p.done || i >= keep) drop(p); });
     // Rolando, os links passam embaixo do mouse parado: espera a página parar.
     if (from && Date.now() - (active()?.scrolled || 0) < 500) delay = Math.max(delay, 450);
   }
@@ -563,7 +565,10 @@ function prerender(url, { delay = 60, referrer = '', from = null, kind = 'mouse'
     wc.on('did-redirect-navigation', (d) => { if (d.isMainFrame && isLiveApp(d.url)) giveUp(); });
     wc.on('will-navigate', (e) => { if (pool.get(url) === p && e.isMainFrame && isLiveApp(e.url)) { e.preventDefault(); giveUp(); } });
     quiet(wc, () => pool.get(url) === p, giveUp);
-    wc.on('did-navigate', (_e, to, code) => { p.landed = to; if (code >= 400) p.failed = true; });
+    wc.on('did-navigate', (_e, to, code) => {
+      // O Google desconfiou da quantidade de pesquisas: para de adiantar por um tempo, antes que ele peça captcha.
+      if (kind === 'pesquisa' && (code === 429 || /\/sorry\//.test(to))) { searchPause = Date.now() + 15 * 60000; giveUp(); }
+      p.landed = to; if (code >= 400) p.failed = true; });
     wc.on('did-fail-load', (_e, code, _d, _u, main) => { if (main && code !== -3) p.failed = true; });
     wc.on('page-favicon-updated', (_e, icons) => { p.icon = goodIcon(icons); });
     wc.once('did-stop-loading', () => { p.done = true; p.parkTimer = setTimeout(park, 1500, p); });
@@ -588,15 +593,15 @@ let likelyRun = 0;
 async function openLikely(tab, wc, urls) {
   const run = ++likelyRun;
   const still = () => run === likelyRun && shown(tab) && live(tab) === wc && !quitting;
-  // Links prováveis da página: forte até 6, médio 3, modesto 1 (e nenhum na bateria). Sempre sobra vaga para o mouse.
-  const slots = onBattery() ? (tier() === 'modesto' ? 0 : Math.min(poolLimit(), 1)) : Math.min(poolLimit() - (tier() === 'modesto' ? 0 : 2), hw.plan().likely);
+  // Links prováveis da página: forte até 8, médio 3, modesto 1 (na bateria, até 2; modesto, nenhum). Sempre sobra vaga para o mouse.
+  const slots = onBattery() ? (tier() === 'modesto' ? 0 : Math.min(poolLimit() - 1, 2)) : Math.min(poolLimit() - (tier() === 'modesto' ? 0 : 2), hw.plan().likely);
   if (prefs.speed !== 'maximo' || slots < 1 || !turbo.on('pagina') || spaSites.has(originOf(tab.url)) || wc.isCurrentlyAudible()) return;
   const want = urls.filter((u) => isWebUrl(u) && isLikely(tab.url, u) && u !== tab.url).slice(0, slots);
   dropKind('pagina', new Set(want));
   for (const url of want) {
     if (!still() || (!pool.has(url) && tab.likely >= hw.plan().likelyCap)) return; // teto por página, para quem rola muito
     if (pool.has(url)) continue;
-    while (still() && Date.now() - tab.scrolled < 900) await new Promise((r) => setTimeout(r, 200)); // rolagem primeiro
+    while (still() && Date.now() - tab.scrolled < 500) await new Promise((r) => setTimeout(r, 200)); // rolagem primeiro
     if (!still()) return;
     tab.likely++;
     prerender(url, { delay: 0, referrer: originOf(tab.url) + '/', from: wc, kind: 'pagina' });
@@ -724,7 +729,7 @@ function wire(tab, wc) {
     Object.assign(tab, { error: null, blocked: 0, icon: '', guess: '', usesDevices: false });
     tab.likely = 0;
     if (isWebUrl(url) && url !== tab.recorded) hits.normal(); // recarregar e restaurar não contam
-    if (shown(tab)) { dropKind('pagina'); dropKind('digitar'); }
+    if (shown(tab)) { dropKind('pagina'); dropKind('digitar'); dropKind('pesquisa'); }
     landed(tab, url, code);
     if (shown(tab)) layout(tab.w);
   });
@@ -901,6 +906,7 @@ const commands = {
     push();
   },
   // Mouse parado num atalho ou numa sugestão.
+  hintSearch: (text) => { const t = String(text).slice(0, 200); if (t && prefs.suggestions && canAsk(t)) searchAhead(t, 60); },
   hint: (url) => { if (isWebUrl(url) && isSafeVisit(url)) prerender(url); },
   removeHistory: (urls) => { for (const url of [urls].flat().slice(0, 1000)) hist.remove(String(url)); topCache = null; },
   setting: ({ name, value } = {}) => {
@@ -1020,6 +1026,45 @@ function typedAhead(urls, sure, replace = true) {
   if (replace) dropKind('digitar', new Set(list));
   list.forEach((url, i) => prerender(url, { kind: 'digitar', delay: i || !replace ? 150 + 120 * i : 60 }));
 }
+// Pesquisas prontas: o que você digitou (quando parece pesquisa, e não endereço) e o que o Google prevê que você vai digitar.
+// Cada uma é uma pesquisa de verdade, então há um teto por minuto.
+const SEARCHES_PER_MINUTE = 15;
+let searchTimes = [], searchPause = 0;
+const plain = (q) => q.trim().replace(/\s+/g, ' ').toLowerCase();
+function queryOf(url) {
+  const raw = url.startsWith(SEARCH) ? url.slice(SEARCH.length) : '&';
+  if (/[&#+]/.test(raw)) return null; // link de uma página, com outros filtros: não é a mesma pesquisa
+  try { return plain(decodeURIComponent(raw)); } catch { return null; }
+}
+// Maiúsculas e espaços a mais não mudam a pesquisa: usa a que já está pronta.
+function readySearch(url) {
+  const q = queryOf(url);
+  if (q === null || pool.has(url)) return url;
+  for (const [u, p] of pool) if (!p.failed && queryOf(u) === q) return u;
+  return url;
+}
+function searchAhead(text, delay) {
+  const url = SEARCH + encodeURIComponent(text.trim()), q = plain(text);
+  if ([...pool.keys(), ...waiting.keys()].some((u) => queryOf(u) === q)) return;
+  if (!turbo.on('pesquisa') || Date.now() < searchPause || !poolLimit()) return;
+  const turn = { kind: 'pesquisa', at: Date.now() };
+  waiting.set(url, turn);
+  // Só conta no teto a que sobreviveu à espera: quem ainda está digitando troca de texto antes disso.
+  turn.timer = setTimeout(() => {
+    if (waiting.get(url) !== turn) return;
+    waiting.delete(url);
+    searchTimes = searchTimes.filter((t) => Date.now() - t < 60000);
+    if (searchTimes.length >= SEARCHES_PER_MINUTE) return;
+    searchTimes.push(Date.now());
+    prerender(url, { kind: 'pesquisa', delay: 0 });
+  }, delay);
+}
+// Continuam prontas só as que ainda começam com o texto digitado.
+function keepSearches(t) {
+  const q = plain(t);
+  dropKind('pesquisa', new Set([...pool.keys(), ...waiting.keys()].filter((u) => { const x = queryOf(u); return x !== null && (x === q || (pool.has(u) && x.startsWith(q))); })));
+}
+const looksSearch = (t) => canAsk(t) && prefs.suggestions && toUrl(t)?.startsWith(SEARCH) && !named(t) && !hist.complete(t) && !popular(t);
 // Previsões do Google. Não envia o que parece endereço completo, e-mail, senha ou documento.
 const canAsk = (t) => t.length >= 2 && t.length <= 60 && !/[@/\\]|https?:|\d{5,}/i.test(t) && !(/\d/.test(t) && /[A-Z]/.test(t) && !/\s/.test(t));
 const asked = new Map();
@@ -1055,17 +1100,21 @@ async function clearHistoryDialog() {
   if (response) { closedTabs.length = 0; lastTabs = []; asked.clear(); }
   topCache = null;
 }
+let typedNow = '';
 const queries = {
   suggest: (text) => {
     const t = String(text).slice(0, 500).trim();
+    typedNow = t.slice(0, 80).trim();
     const app = named(t);
     const best = app ? null : hist.complete(t) || popular(t);
     preconnect(app ? app.url : best ? best.origin : toUrl(t));
-    if (!t) { dropKind('digitar'); return { best, app, items: [] }; }
+    if (!t) { dropKind('digitar'); dropKind('pesquisa'); return { best, app, items: [] }; }
     const liked = t.length < 2 ? [] : favs.match(t, 3).filter((it) => it.url !== app?.url).map((it) => ({ ...it, kind: 'favorite' }));
     const seen = [...liked, ...hist.match(t).filter((it) => it.url !== app?.url && !liked.some((f) => f.url === it.url))].slice(0, 5);
     const known = guesses(t).filter((g) => g.url !== app?.url && !seen.some((it) => it.url === g.url));
     const items = [...(app ? [{ ...app, kind: 'app' }] : []), ...seen, ...known];
+    keepSearches(t);
+    if (t.length >= 3 && looksSearch(t)) searchAhead(t, 300);
     typedAhead([best && best.origin + '/', ...items.map((it) => it.url)], t.length >= 2 || best?.visits >= 5);
     return { best, items: [...items, { kind: 'search', title: t, url: '' }], more: prefs.suggestions && canAsk(t) };
   },
@@ -1073,7 +1122,14 @@ const queries = {
     const t = String(text).slice(0, 80).trim();
     if (!prefs.suggestions || !canAsk(t)) return { sites: [], searches: [] };
     const r = await askGoogle(t);
+    if (t !== typedNow) return r; // já digitou outra coisa
     typedAhead(r.sites.map((it) => it.url), true, false);
+    // Uma palavra só que combina com um site: o Enter vai para ele, não para a pesquisa.
+    if (r.sites.length && !/\s/.test(t)) dropKind('pesquisa');
+    else if (t.length >= 4 && looksSearch(t)) {
+      const room = onBattery() ? 1 : Math.min(3, poolLimit() - 2);
+      r.searches.filter((it) => plain(it.title).startsWith(plain(t))).slice(0, Math.max(0, room)).forEach((it, i) => searchAhead(it.title, 150 * i));
+    }
     return r;
   },
   top: () => {

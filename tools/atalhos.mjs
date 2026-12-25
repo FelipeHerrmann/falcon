@@ -7,7 +7,7 @@ await new Promise((r) => srv.listen(0, '127.0.0.1', r)); const U = `http://127.0
 const b = await launch(process.execPath, () => ['-r', path.join(root, 'tools/revisao-dentro.js'), '--host-resolver-rules=MAP *.officeapps.live.com 127.0.0.1', root, U], { port: 21500, env: { REVISAO: '48700' } });
 const main = async (code) => { const r = await (await fetch('http://127.0.0.1:48700', { method: 'POST', body: code })).json(); if (r.e) throw new Error(r.e); return r.v; };
 const ui = await attach(await until(async () => (await b.targets()).find((t) => t.url.startsWith('file:')), 15000));
-await until(() => ui.ev(`state.url==='${U}'&&!state.loading`), 8000); await sleep(1200);
+await until(() => ui.ev(`state.url==='${U}'&&!state.loading&&state.tabs[0].title==='P'`), 12000, 'página carregada'); await sleep(1200); // na primeira abertura, a página espera os filtros
 const press = (k) => execFileSync('python3', [path.join(root, 'tools/rato.py'), 'm 600 400', 's 80', 'b 1', 's 200', `k ${k}`]);
 const seen = (sel) => ui.ev(`(()=>{const e=document.querySelector('${sel}');if(!e)return false;const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+Math.min(r.height/2,20);return r.width>0&&r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&scrollX===0&&e.contains(document.elementFromPoint(x,y))})()`);
 for (const [k, name, page, sel] of [['ctrl+h', 'histórico', 'history', '#hlist .line'], ['ctrl+j', 'downloads', 'downloads', '#dlist .empty'], ['ctrl+h', 'histórico de novo', 'history', '#hlist .line'], ['ctrl+shift+o', 'favoritos', 'favorites', '#flist p'], ['ctrl+comma', 'configurações', 'settings', '#sbody .option']]) {
