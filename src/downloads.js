@@ -23,12 +23,13 @@ function load() {
   } catch { /* primeira vez */ }
 }
 let saveTimer = null;
-function save() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    const data = list.slice(0, KEEP).map(({ file: f, url, total, received, at, state }) => ({ file: f, url, total, received, at, state }));
-    try { fs.writeFileSync(file() + '.tmp', JSON.stringify(data), { mode: 0o600 }); fs.renameSync(file() + '.tmp', file()); } catch { /* sem disco */ }
-  }, 800);
+function save() { clearTimeout(saveTimer); saveTimer = setTimeout(write, 800); }
+// Saindo: grava já o que ainda esperava.
+function flush() { if (saveTimer) write(); }
+function write() {
+  clearTimeout(saveTimer); saveTimer = null;
+  const data = list.slice(0, KEEP).map(({ file: f, url, total, received, at, state }) => ({ file: f, url, total, received, at, state }));
+  try { fs.writeFileSync(file() + '.tmp', JSON.stringify(data), { mode: 0o600 }); fs.renameSync(file() + '.tmp', file()); } catch { /* sem disco */ }
 }
 
 function freePath(dir, name) {
@@ -104,4 +105,4 @@ function act(id, what, changed) {
 function clear(changed) { const keep = active(); list.length = 0; list.push(...keep); save(); changed(); }
 function openFolder(dir) { const f = folder(dir); fs.mkdirSync(f, { recursive: true }); shell.openPath(f); }
 
-module.exports = { load, add, active, summary, all, act, clear, openFolder, folder };
+module.exports = { load, flush, add, active, summary, all, act, clear, openFolder, folder };

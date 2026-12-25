@@ -14,7 +14,7 @@ function openFavorites() {
     // Arquivo estragado: guarda uma cópia em vez de gravar por cima dela.
     if (e.code !== 'ENOENT') try { fs.copyFileSync(file, `${file}.estragado`); } catch { /* sem cópia */ }
   }
-  const save = () => { fs.writeFileSync(file + '.tmp', JSON.stringify(list, null, 1), { mode: 0o600 }); fs.renameSync(file + '.tmp', file); };
+  const save = () => { try { fs.writeFileSync(file + '.tmp', JSON.stringify(list, null, 1), { mode: 0o600 }); fs.renameSync(file + '.tmp', file); } catch (e) { console.error('Favoritos:', e.message); } };
   const at = (url) => list.findIndex((f) => f.url === url);
   return {
     all: () => list,

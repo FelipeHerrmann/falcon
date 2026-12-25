@@ -206,16 +206,16 @@ function layoutOf(w) {
 }
 
 // ---------- abas ----------
-function createTab({ url = '', title = '', icon = '', background = false, load = true, after = null, page = '', restored = false, w = after?.w || cur() } = {}) {
+function createTab({ url = '', title = '', icon = '', background = false, load = true, after = null, page = '', restored = false, history = null, back = [], fwd = [], index = -1, w = after?.w || cur() } = {}) {
   const { tabs } = w;
   const tab = {
-    w, id: nextId++, url, title: title || url || (PAGES[page] || 'Nova aba'), icon, view: null, history: null,
+    w, id: nextId++, url, title: title || url || (PAGES[page] || 'Nova aba'), icon, view: null, history,
     loading: false, error: null, blocked: 0, lastActive: Date.now(),
-    likely: 0, scrolled: 0, back: [], fwd: [], page, recorded: restored ? url : '', typed: false,
+    likely: 0, scrolled: 0, back, fwd, page, recorded: restored ? url : '', typed: false,
   };
   // Nova aba: deixa conectados o buscador e os sites mais visitados, que costumam ser o próximo passo.
   if (!url && !page) { preconnect(SEARCH); for (const it of topSites().slice(0, 4)) preconnect(it.url); }
-  const at = after && tabs.includes(after) ? tabs.indexOf(after) + 1 : tabs.length;
+  const at = index >= 0 ? Math.min(index, tabs.length) : after && tabs.includes(after) ? tabs.indexOf(after) + 1 : tabs.length;
   tabs.splice(at, 0, tab);
   if (!background) activate(tab.id);
   else if (url && load) wake(tab);
@@ -252,12 +252,21 @@ function takeOut(tab) {
   if (w.activeId === null) activate(w.tabs[Math.min(i, w.tabs.length - 1)].id);
 }
 
+// Guarda a aba que vai fechar, com o histórico dela e o lugar na faixa, para poder reabrir.
+function remember(tab) {
+  if (!isWebUrl(tab.url)) return;
+  const wc = live(tab);
+  [...tab.back, ...tab.fwd].forEach(unload);
+  closedTabs.push({ url: tab.url, title: tab.title, icon: tab.icon, history: wc ? historyOf(wc) : tab.history, back: tab.back, fwd: tab.fwd, index: tab.w.tabs.indexOf(tab) });
+  if (closedTabs.length > 25) closedTabs.shift();
+}
+function reopenTab() { const t = closedTabs.pop(); if (t) createTab({ ...t, restored: true }); }
+
 function closeTab(id) {
   const tab = findTab(id);
   if (!tab) return;
   const w = tab.w;
-  if (isWebUrl(tab.url)) closedTabs.push({ url: tab.url, title: tab.title, icon: tab.icon });
-  if (closedTabs.length > 25) closedTabs.shift();
+  remember(tab);
   // A última aba da última janela: fica uma nova guia no lugar.
   if (w.tabs.length === 1 && windows.length === 1) createTab({ w });
   takeOut(tab);
@@ -421,6 +430,8 @@ function navigate(input) {
   if (tab.page) Object.assign(tab, { page: '', url: '' });
   dropForward(tab);
   tab.typed = true;
+  // Sem 'https://' escrito, o endereço seguro é um palpite: se o site só tiver http, abre por ele.
+  tab.guess = url.startsWith('https:') && !named(input) && !/^[a-z][a-z\d+.-]*:\/\//i.test(input.trim()) && !hist.originOf(u.host)?.startsWith('https:') && !popularOrigin(u.host) ? originOf(url) : '';
   dropOthers(url);
   if (!adopt(tab, url)) {
     Object.assign(tab, { error: null, url, history: null });
@@ -500,6 +511,14 @@ async function syncStore(from, p) {
   const set = [...cur].filter(([k, v]) => old.get(k) !== v), del = [...old.keys()].filter((k) => !cur.has(k));
   await Promise.race([inPage(p.view.webContents, `for(const [k,v] of ${JSON.stringify(set)})sessionStorage.setItem(k,v);for(const k of ${JSON.stringify(del)})sessionStorage.removeItem(k)`).catch(() => {}), new Promise((r) => setTimeout(r, 150))]);
 }
+// Avisos do site (alert, confirm) não podem aparecer enquanto a página está escondida: ela é descartada, e no clique abre normal.
+// O Electron não tem opção para isso; '-run-dialog' é o evento interno dele. Se mudar, os avisos voltam a aparecer (npm run revisao acusa).
+function quiet(wc, hidden, giveUp) {
+  const shows = wc.listeners('-run-dialog');
+  if (!shows.length) return;
+  wc.removeAllListeners('-run-dialog');
+  wc.on('-run-dialog', (info, reply) => { if (hidden()) { reply(false, ''); giveUp(); } else for (const show of shows) show.call(wc, info, reply); });
+}
 function prerender(url, { delay = 60, referrer = '', from = null, kind = 'mouse' } = {}) {
   if (!url || !url.startsWith('https:') || isLiveApp(url) || url === active()?.url || !poolLimit()) return;
   const have = pool.get(url) || waiting.get(url);
@@ -539,8 +558,11 @@ function prerender(url, { delay = 60, referrer = '', from = null, kind = 'mouse'
     placePre();
     view.setVisible(true);
     wc.setAudioMuted(true);
+    const giveUp = () => { p.failed = true; setImmediate(() => { if (pool.get(url) === p) drop(p); }); };
     // O Google esconde o destino: se era um desses aplicativos, desiste antes de ele abrir.
-    wc.on('did-redirect-navigation', (d) => { if (d.isMainFrame && isLiveApp(d.url)) { p.failed = true; setImmediate(() => { if (pool.get(url) === p) drop(p); }); } });
+    wc.on('did-redirect-navigation', (d) => { if (d.isMainFrame && isLiveApp(d.url)) giveUp(); });
+    wc.on('will-navigate', (e) => { if (pool.get(url) === p && e.isMainFrame && isLiveApp(e.url)) { e.preventDefault(); giveUp(); } });
+    quiet(wc, () => pool.get(url) === p, giveUp);
     wc.on('did-navigate', (_e, to, code) => { p.landed = to; if (code >= 400) p.failed = true; });
     wc.on('did-fail-load', (_e, code, _d, _u, main) => { if (main && code !== -3) p.failed = true; });
     wc.on('page-favicon-updated', (_e, icons) => { p.icon = goodIcon(icons); });
@@ -691,13 +713,15 @@ function go(delta) {
   layout(); push();
 }
 
+// Conexão fechada, recusada, sem TLS, sem resposta ou vazia. Certificado inválido não entra: aí o aviso tem de aparecer.
+const NO_HTTPS = new Set([-100, -101, -102, -107, -118, -324]);
 function wire(tab, wc) {
   const mine = () => tab.view?.webContents === wc;
   wc.on('did-start-loading', () => { if (mine()) { tab.loading = true; push(); } });
   wc.on('did-stop-loading', () => { if (mine()) { tab.loading = false; push(); } });
   wc.on('did-navigate', (_e, url, code) => {
     if (!mine()) return;
-    Object.assign(tab, { error: null, blocked: 0, icon: '' });
+    Object.assign(tab, { error: null, blocked: 0, icon: '', guess: '', usesDevices: false });
     tab.likely = 0;
     if (isWebUrl(url) && url !== tab.recorded) hits.normal(); // recarregar e restaurar não contam
     if (shown(tab)) { dropKind('pagina'); dropKind('digitar'); }
@@ -736,6 +760,9 @@ function wire(tab, wc) {
   });
   wc.on('did-fail-load', (_e, code, desc, url, isMain) => {
     if (!isMain || code === -3 || !mine()) return; // -3 = navegação cancelada
+    const guessed = tab.guess && tab.guess === originOf(url);
+    tab.guess = '';
+    if (guessed && NO_HTTPS.has(code)) return void wc.loadURL(url.replace(/^https:/, 'http:')).catch(() => {});
     Object.assign(tab, { error: { code, desc }, url: url || tab.url, title: 'Erro ao abrir', loading: false });
     if (shown(tab)) layout(tab.w);
     push(tab.w);
@@ -749,7 +776,8 @@ function wire(tab, wc) {
   wc.on('leave-html-full-screen', () => { const w = tab.w; if (w.pageFullscreen) { w.pageFullscreen = false; if (!w.wasFullscreen) w.win.setFullScreen(false); layout(w); } });
   wc.on('found-in-page', (_e, r) => tab.w.ui.webContents.send('found', { current: r.activeMatchOrdinal, total: r.matches }));
   wc.on('context-menu', (_e, p) => { here = tab.w; contextMenu(tab, wc, p); });
-  wc.on('before-input-event', (e, input) => { use(wc); shortcut(e, input); });
+  wc.on('before-input-event', (e, input) => { use(wc); shortcut(e, input, tab.url); });
+  wc.on('zoom-changed', (_e, way) => { if (shown(tab)) { here = tab.w; zoom(way === 'in' ? 0.5 : -0.5); } });
   wc.on('before-mouse-event', (e, mouse) => { use(wc); sideButtons(e, mouse); });
   wc.on('will-prevent-unload', (e) => {
     const r = dialog.showMessageBoxSync(tab.w.win, {
@@ -760,22 +788,34 @@ function wire(tab, wc) {
   });
 }
 
+const editItems = (wc, p) => [
+  { label: 'Recortar', enabled: p.editFlags.canCut, click: () => wc.cut() }, { label: 'Copiar', enabled: p.editFlags.canCopy, click: () => wc.copy() },
+  { label: 'Colar', enabled: p.editFlags.canPaste, click: () => wc.paste() }, { label: 'Selecionar tudo', click: () => wc.selectAll() }];
 function contextMenu(tab, wc, p) {
-  const items = [];
+  const items = [], line = { type: 'separator' };
+  const text = p.selectionText.trim();
+  if (p.isEditable && p.misspelledWord) items.push(
+    ...p.dictionarySuggestions.slice(0, 5).map((word) => ({ label: word, click: () => wc.replaceMisspelling(word) })),
+    { label: 'Adicionar ao dicionário', click: () => wc.session.addWordToSpellCheckerDictionary(p.misspelledWord) }, line);
   if (isWebUrl(p.linkURL)) items.push(
     { label: 'Abrir link em nova aba', click: () => createTab({ url: p.linkURL, background: true, after: tab }) },
-    { label: 'Copiar endereço do link', click: () => clipboard.writeText(p.linkURL) }, { type: 'separator' });
+    { label: 'Salvar link', click: () => wc.downloadURL(p.linkURL) },
+    { label: 'Copiar endereço do link', click: () => clipboard.writeText(p.linkURL) }, line);
   if (p.mediaType === 'image' && p.srcURL) items.push(
-    { label: 'Salvar imagem…', click: () => wc.downloadURL(p.srcURL) },
-    { label: 'Copiar imagem', click: () => wc.copyImageAt(p.x, p.y) }, { type: 'separator' });
-  if (p.isEditable) items.push({ role: 'cut', label: 'Recortar' });
-  if (p.isEditable || p.selectionText) items.push({ role: 'copy', label: 'Copiar' });
-  if (p.isEditable) items.push({ role: 'paste', label: 'Colar' });
+    ...(isWebUrl(p.srcURL) ? [{ label: 'Abrir imagem em nova aba', click: () => createTab({ url: p.srcURL, background: true, after: tab }) }] : []),
+    { label: 'Salvar imagem', click: () => wc.downloadURL(p.srcURL) },
+    { label: 'Copiar imagem', click: () => wc.copyImageAt(p.x, p.y) }, line);
+  if (p.isEditable) items.push(...editItems(wc, p));
+  else if (text) items.push({ label: 'Copiar', click: () => wc.copy() });
+  // '&' marcaria uma tecla de atalho no menu; dobrado, aparece como é.
+  if (text) items.push({ label: `Pesquisar “${(text.length > 30 ? text.slice(0, 30) + '…' : text).replace(/\s+/g, ' ').replace(/&/g, '&&')}” no Google`, click: () => createTab({ url: SEARCH + encodeURIComponent(text.slice(0, 1000)), after: tab }) });
   if (!items.length) items.push(
     { label: 'Voltar', enabled: canBack(tab), click: () => go(-1) },
     { label: 'Avançar', enabled: canForward(tab), click: () => go(1) },
-    { label: 'Recarregar', click: () => reload() });
-  items.push({ type: 'separator' }, { label: 'Inspecionar', click: () => wc.inspectElement(p.x, p.y) });
+    { label: 'Recarregar', click: () => reload() },
+    { label: 'Imprimir…', click: () => wc.print() });
+  if (items.at(-1) !== line) items.push(line);
+  items.push({ label: 'Inspecionar', click: () => wc.inspectElement(p.x, p.y) });
   Menu.buildFromTemplate(items).popup({ window: tab.w.win });
 }
 
@@ -790,17 +830,20 @@ function zoom(step) {
 }
 function toUi(channel, data, w = cur()) { w.ui.webContents.focus(); w.ui.webContents.send(channel, data); }
 
-function shortcut(event, input) {
+// Editores que têm atalhos próprios para estas teclas: lá, quem responde é a página.
+const OWN_KEYS = /(^|\.)(docs\.google\.com|officeapps\.live\.com|office\.com|figma\.com|vscode\.dev|github\.dev)$/;
+const YIELDS = new Set(['C+f', 'C+p', 'C+h', 'C+j', 'C+d', 'C+,', 'CS+o', 'CS+b', 'CS+delete']);
+function shortcut(event, input, url = '') {
   if (input.type !== 'keyDown') return;
   const k = input.key.toLowerCase();
   const mod = `${input.control ? 'C' : ''}${input.shift ? 'S' : ''}${input.alt ? 'A' : ''}`;
   const map = {
     'C+t': () => createTab(), 'C+w': () => closeTab(cur().activeId),
-    'CS+t': () => { const t = closedTabs.pop(); if (t) createTab(t); },
+    'CS+t': () => reopenTab(), 'C+n': () => newWindow(), 'C+p': () => live(active())?.print(),
     'C+h': () => openHistoryPage(), 'C+j': () => openPage('downloads'), 'C+,': () => openPage('settings'), 'C+d': () => commands.star(), 'CS+o': () => openPage('favorites'), 'CS+b': () => commands.setting({ name: 'favBar', value: !prefs.favBar }), 'CS+delete': () => clearHistoryDialog(),
     'C+l': () => toUi('focus-address'), 'C+f': () => toUi('open-find'),
-    'C+r': () => reload(), '+f5': () => reload(), 'CS+r': () => reload(true),
-    'C+tab': () => cycle(1), 'CS+tab': () => cycle(-1),
+    'C+r': () => reload(), '+f5': () => reload(), 'CS+r': () => reload(true), 'C+f5': () => reload(true),
+    'C+tab': () => cycle(1), 'CS+tab': () => cycle(-1), 'C+pagedown': () => cycle(1), 'C+pageup': () => cycle(-1),
     'A+arrowleft': () => go(-1), 'A+arrowright': () => go(1),
     'C+=': () => zoom(0.5), 'C++': () => zoom(0.5), 'CS++': () => zoom(0.5), 'C+-': () => zoom(-0.5), 'C+0': () => zoom(0),
     '+f11': () => toggleFull(),
@@ -808,6 +851,7 @@ function shortcut(event, input) {
   };
   let run = map[`${mod}+${k}`];
   if (!run && mod === 'C' && /^[1-9]$/.test(k)) { const { tabs } = cur(); run = () => activate((k === '9' ? tabs.at(-1) : tabs[k - 1])?.id); }
+  if (run && url && YIELDS.has(`${mod}+${k}`) && OWN_KEYS.test(URL.parse(url)?.hostname || '')) return;
   if (run) { event.preventDefault(); run(); }
 }
 
@@ -913,7 +957,8 @@ const commands = {
   },
   menu: () => { const { win } = cur(); Menu.buildFromTemplate([
     { label: 'Nova aba', accelerator: 'Ctrl+T', click: () => createTab() },
-    { label: 'Reabrir aba fechada', accelerator: 'Ctrl+Shift+T', enabled: closedTabs.length > 0, click: () => createTab(closedTabs.pop()) },
+    { label: 'Nova janela', accelerator: 'Ctrl+N', click: () => newWindow() },
+    { label: 'Reabrir aba fechada', accelerator: 'Ctrl+Shift+T', enabled: closedTabs.length > 0, click: () => reopenTab() },
     { label: 'Reabrir abas da última vez', visible: lastTabs.length > 0, click: () => { const list = lastTabs; lastTabs = []; for (const t of list) createTab({ ...t, background: true, load: false, restored: true }); } },
     { label: 'Histórico', accelerator: 'Ctrl+H', click: openHistoryPage },
     { label: 'Downloads', accelerator: 'Ctrl+J', click: () => openPage('downloads') },
@@ -921,6 +966,7 @@ const commands = {
     { label: 'Mostrar barra de favoritos', accelerator: 'Ctrl+Shift+B', type: 'checkbox', checked: prefs.favBar, click: (i) => commands.setting({ name: 'favBar', value: i.checked }) },
     { label: 'Configurações e temas', accelerator: 'Ctrl+,', click: () => openPage('settings') },
     { label: 'Localizar na página', accelerator: 'Ctrl+F', enabled: !!active()?.url, click: () => toUi('open-find') },
+    { label: 'Imprimir…', accelerator: 'Ctrl+P', enabled: !!live(active()), click: () => live(active())?.print() },
     { type: 'separator' },
     { label: 'Aumentar zoom', accelerator: 'Ctrl+Plus', click: () => zoom(0.5) },
     { label: 'Diminuir zoom', accelerator: 'Ctrl+-', click: () => zoom(-0.5) },
@@ -1006,6 +1052,7 @@ async function clearHistoryDialog() {
   if (response === 2) hist.removeSince(new Date().setHours(0, 0, 0, 0));
   if (response === 3) hist.removeSince(Date.now() - 7 * 86400000);
   if (response === 4) hist.clear();
+  if (response) { closedTabs.length = 0; lastTabs = []; asked.clear(); }
   topCache = null;
 }
 const queries = {
@@ -1103,29 +1150,47 @@ ipcMain.handle('query', (e, name, arg) => {
 
 // ---------- permissões ----------
 const AUTO_ALLOW = new Set(['persistent-storage', 'fullscreen', 'clipboard-sanitized-write', 'pointerLock']);
-const ASK = { media: 'usar a câmera ou o microfone', geolocation: 'saber sua localização', notifications: 'enviar notificações' };
+const ASK = { 'media-audio': 'usar o microfone', 'media-video': 'usar a câmera', geolocation: 'saber sua localização', notifications: 'enviar notificações' };
 const decisions = new Map(); // valem até fechar o navegador
 const originOf = (u) => { try { return new URL(u).origin; } catch { return ''; } };
+// Microfone e câmera são decisões separadas: liberar um não libera o outro.
+const wants = (perm, types) => (perm !== 'media' ? [perm] : (types?.length ? types : ['audio', 'video']).map((t) => `media-${t}`));
 
 function setupPermissions(ses) {
-  ses.setPermissionCheckHandler((_wc, perm, origin) =>
-    AUTO_ALLOW.has(perm) || decisions.get(`${originOf(origin)} ${perm}`) === true);
+  ses.setPermissionCheckHandler((_wc, perm, origin, details) =>
+    AUTO_ALLOW.has(perm) || wants(perm, ['audio', 'video'].includes(details?.mediaType) ? [details.mediaType] : null).every((k) => decisions.get(`${originOf(origin)} ${k}`) === true));
+  let line = Promise.resolve(), leaving = false; // um pedido por vez: o segundo aproveita a resposta do primeiro
   ses.setPermissionRequestHandler(async (wc, perm, cb, details) => {
     if (wc && preOf(wc)) return cb(false);
     if (AUTO_ALLOW.has(perm)) return cb(true);
-    if (!ASK[perm]) return cb(false);
-    const origin = originOf(details.securityOrigin || details.requestingUrl);
-    const key = `${origin} ${perm}`;
-    if (!decisions.has(key)) {
-      const { response } = await dialog.showMessageBox((tabOf(wc)?.w || cur()).win, {
-        type: 'question', message: `${origin} quer ${ASK[perm]}`, buttons: ['Bloquear', 'Permitir'], defaultId: 0, cancelId: 0,
-      });
-      decisions.set(key, response === 1);
+    const win = () => (tabOf(wc)?.w || cur()).win;
+    // E-mail, chamadas, torrents: o link é de outro programa. Pergunta sempre, uma vez de cada.
+    if (perm === 'openExternal') {
+      const url = String(details.externalURL || '');
+      if (leaving || !url) return cb(false);
+      leaving = true;
+      try {
+        const { response } = await dialog.showMessageBox(win(), { type: 'question', message: 'Abrir este link em outro programa?', detail: `${originOf(details.requestingUrl)} quer abrir:\n${url.length > 200 ? url.slice(0, 200) + '…' : url}`, buttons: ['Cancelar', 'Abrir'], defaultId: 0, cancelId: 0 });
+        cb(response === 1);
+      } finally { leaving = false; }
+      return;
     }
-    const ok = decisions.get(key);
-    const tab = tabOf(wc);
-    if (ok && tab && perm !== 'notifications') tab.usesDevices = true;
-    cb(ok);
+    const kinds = wants(perm, details.mediaTypes);
+    if (!kinds.every((k) => ASK[k])) return cb(false);
+    const origin = originOf(details.securityOrigin || details.requestingUrl);
+    line = line.then(async () => {
+      const open = kinds.filter((k) => !decisions.has(`${origin} ${k}`));
+      if (open.length) {
+        const { response } = await dialog.showMessageBox(win(), {
+          type: 'question', message: `${origin} quer ${open.map((k) => ASK[k]).join(' e ')}`, buttons: ['Bloquear', 'Permitir'], defaultId: 0, cancelId: 0,
+        });
+        for (const k of open) decisions.set(`${origin} ${k}`, response === 1);
+      }
+      const ok = kinds.every((k) => decisions.get(`${origin} ${k}`));
+      const tab = tabOf(wc);
+      if (ok && tab && perm !== 'notifications') tab.usesDevices = true;
+      cb(ok);
+    }).catch(() => cb(false));
   });
 }
 
@@ -1211,6 +1276,7 @@ function makeWindow(bounds = {}) {
   win.contentView.addChildView(ui);
   ui.webContents.on('will-navigate', (e) => e.preventDefault());
   ui.webContents.on('before-input-event', (e, input) => { here = w; shortcut(e, input); });
+  ui.webContents.on('context-menu', (_e, p) => { if (p.isEditable) Menu.buildFromTemplate(editItems(ui.webContents, p)).popup({ window: win }); });
   ui.webContents.on('before-mouse-event', (e, mouse) => { here = w; sideButtons(e, mouse); });
   win.on('focus', () => { here = w; });
   win.on('resize', () => layout(w));
@@ -1220,7 +1286,7 @@ function makeWindow(bounds = {}) {
     if (quitting) return;
     // Outra janela continua aberta: esta fecha sozinha, com as abas dela.
     if (windows.length > 1 && !closingAll) {
-      for (const tab of [...w.tabs]) { destroyView(tab); [...tab.back, ...tab.fwd].forEach(unload); }
+      for (const tab of [...w.tabs]) { remember(tab); destroyView(tab); [...tab.back, ...tab.fwd].forEach(unload); }
       w.tabs = [];
       return;
     }
@@ -1241,6 +1307,12 @@ function makeWindow(bounds = {}) {
   w.ready = ui.webContents.loadFile(path.join(__dirname, 'ui/index.html'));
   layout(w);
   return w;
+}
+function newWindow() {
+  const { x, y, width, height } = cur().win.getNormalBounds();
+  const w = makeWindow({ x: x + 32, y: y + 32, width, height });
+  createTab({ w });
+  w.win.focus();
 }
 // Lugar e tamanho da janela, para a próxima abertura.
 function savePlace({ win, pageFullscreen }) {
@@ -1358,7 +1430,7 @@ function rest() {
   forgetting = web.cookies.get({}).then((all) => Promise.all(all.filter((c) => c.session).map((c) => web.cookies.remove(`http${c.secure ? 's' : ''}://${c.domain.replace(/^\./, '')}${c.path}`, c.name)))).catch(() => {});
 }
 async function comeBack(argv) {
-  if (stamp() !== born) return leave(argv); // há uma versão nova no disco
+  if (stamp() !== born && !downloads.active().length) return leave(argv); // há uma versão nova no disco
   await forgetting;
   if (!resting || quitting) return;
   resting = false;
@@ -1392,7 +1464,7 @@ app.on('second-instance', (_e, argv, _cwd, other) => {
   if (!w) return;
   if (resting) {
     // Abriram outro Falcon (um AppImage mais novo, por exemplo): dá lugar a ele.
-    if (other?.version && other.version !== app.getVersion()) return leave(argv, other.image);
+    if (other?.version && other.version !== app.getVersion() && !downloads.active().length) return leave(argv, other.image);
     return comeBack(argv);
   }
   if (w.win.isMinimized()) w.win.restore();
@@ -1447,7 +1519,7 @@ app.whenReady().then(async () => {
   // O DNS do Chromium avisa quais sites aceitam HTTP/3 já na primeira visita.
   if (turbo.on('dns')) applyDns();
 
-  app.on('will-quit', () => { hits.save(); if (prefs.keep === 'sair') hist.clear(); hist.close(); updater.finish(); });
+  app.on('will-quit', () => { hits.save(); downloads.flush(); if (prefs.keep === 'sair') hist.clear(); hist.close(); updater.finish(); });
   layout();
   const uiReady = first.ready;
 

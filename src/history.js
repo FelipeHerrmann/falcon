@@ -42,10 +42,13 @@ function openHistory() {
   const clean = (u) => { const x = new URL(u); x.username = ''; x.password = ''; x.hash = ''; return x; };
   const esc = (t) => t.replace(/[\\%_]/g, '\\$&');
 
+  // Disco cheio ou com defeito: a visita não fica guardada, mas a navegação continua.
+  const safe = (fn) => (...a) => { try { fn(...a); } catch (e) { console.error('Histórico:', e.message); } };
+
   return {
-    visit(url, typed) { const u = clean(url); q.visit.run(u.href, u.origin, u.host.replace(/^www\./, ''), typed ? 1 : 0, Date.now()); },
-    title(url, title) { q.title.run(title.slice(0, 300), clean(url).href); },
-    icon(url, icon) { q.icon.run(icon, clean(url).href); },
+    visit: safe((url, typed) => { const u = clean(url); q.visit.run(u.href, u.origin, u.host.replace(/^www\./, ''), typed ? 1 : 0, Date.now()); }),
+    title: safe((url, title) => { q.title.run(title.slice(0, 300), clean(url).href); }),
+    icon: safe((url, icon) => { q.icon.run(icon, clean(url).href); }),
     // Site mais visitado que começa com o texto digitado.
     complete(text) {
       const t = text.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '');

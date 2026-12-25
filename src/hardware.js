@@ -48,7 +48,8 @@ function hasBattery() {
 function rotational(dir) {
   try {
     const { dev } = fs.statSync(dir);
-    const base = `/sys/dev/block/${(dev >> 8) & 0xfff}:${(dev & 0xff) | ((dev >> 12) & 0xfff00)}`;
+    // O endereço é um atalho: a pasta de cima (o disco da partição) só vale depois de segui-lo.
+    const base = fs.realpathSync(`/sys/dev/block/${(dev >> 8) & 0xfff}:${(dev & 0xff) | ((dev >> 12) & 0xfff00)}`);
     const v = read(path.join(base, 'queue/rotational')) || read(path.join(base, '../queue/rotational'));
     return v === '1';
   } catch { return false; }
@@ -112,4 +113,4 @@ function summary() {
   return { tier: h.tier, text: `${h.cores} núcleos, ${Math.round(h.ram / GB)} GB de RAM, ${gpu}${h.hdd ? ', HD' : ''}${h.battery ? ', bateria' : ''}`, cpu: h.cpu, isNew };
 }
 
-module.exports = { load, free, plan, summary, GB };
+module.exports = { load, free, plan, summary, rotational, GB };

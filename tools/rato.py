@@ -19,5 +19,10 @@ for a in sys.argv[1:]:
     elif c in 'du': T.XTestFakeButtonEvent(d, 1, c == 'd', 0); X.XFlush(d)
     elif c == 'b':
         for on in (True, False): T.XTestFakeButtonEvent(d, int(n[0]), on, 0); X.XFlush(d); time.sleep(.03)
+    elif c == 'cb': # clique ou roda (4 sobe, 5 desce) com Ctrl apertado
+        X.XStringToKeysym.restype = ctypes.c_ulong; k = X.XKeysymToKeycode(d, ctypes.c_ulong(X.XStringToKeysym(b'Control_L')))
+        T.XTestFakeKeyEvent(d, k, 1, 0); X.XFlush(d); time.sleep(.05)
+        for on in (True, False): T.XTestFakeButtonEvent(d, int(n[0]), on, 0); X.XFlush(d); time.sleep(.03)
+        T.XTestFakeKeyEvent(d, k, 0, 0); X.XFlush(d)
     elif c == 's': time.sleep(n[0] / 1000)
 X.XSync(d, 0)
