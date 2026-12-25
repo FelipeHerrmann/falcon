@@ -11,7 +11,7 @@ async function scenario(kind) {
   for (const p of procs()) process.kill(p, 'SIGKILL'); await sleep(300);
   fs.rmSync(home, { recursive: true, force: true }); const dir = path.join(home, 'dados'); fs.mkdirSync(dir, { recursive: true }); const opt = path.join(home, '.local/opt'); let program, target;
   if (kind === 'AppImage') { target = path.join(opt, 'falcon/Falcon.AppImage'); fs.mkdirSync(path.dirname(target), { recursive: true }); fs.copyFileSync(ANTIGA, target); fs.chmodSync(target, 0o755); program = target; }
-  else { target = path.join(opt, 'navegador-leve'); fs.mkdirSync(target, { recursive: true }); execFileSync('cp', ['-al', path.join(root, 'node_modules'), target]); execFileSync('cp', ['-r', path.join(root, 'src'), path.join(root, 'package.json'), target]); program = path.join(target, 'navegador-leve'); fs.writeFileSync(program, `#!/bin/sh\nexec "${target}/node_modules/electron/dist/electron" "${target}" "$@"\n`, { mode: 0o755 }); }
+  else { target = path.join(opt, 'navegador-leve'); fs.mkdirSync(target, { recursive: true }); execFileSync(ANTIGA, ['--appimage-extract'], { cwd: target, stdio: 'ignore' }); fs.renameSync(path.join(target, 'squashfs-root'), path.join(target, 'app')); program = path.join(target, 'navegador-leve'); fs.writeFileSync(program, `#!/bin/sh\nexec "${target}/app/navegador-leve" "$@"\n`, { mode: 0o755 }); }
   fs.writeFileSync(path.join(dir, 'preferencias.json'), JSON.stringify({ start: 'nova', updates: 'avisar', semInstalar: '1.5.0' }));
   const env = { ...process.env, HOME: home, NAV_USER_DATA: dir, NAV_JANELA: '1', NAV_ATUALIZAR: url }; for (const k of ['ELECTRON_RUN_AS_NODE', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME']) delete env[k];
   port += 20; spawn(program, [`--remote-debugging-port=${port}`, 'https://example.com/', 'https://example.org/'], { env, stdio: 'ignore', cwd: home });
@@ -25,5 +25,5 @@ async function scenario(kind) {
   check(`${kind}: abre de novo na versão nova`, kind === 'AppImage' ? sha(fs.readFileSync(target)) === good : exe === path.join(target, 'app/navegador-leve'), `reabriu em ${took} s`);
   process.kill(now, 'SIGTERM'); await until(() => !procs(dir).length, 8000, 'fechar'); const tabs = JSON.parse(fs.readFileSync(path.join(dir, fs.readdirSync(dir).find((f) => /^(sessao|abas|session).*\.json$/.test(f))))).tabs; check(`${kind}: as abas voltaram`, tabs.length === 2, tabs.map((t) => t.url).join(' '));
 }
-for (const k of ['AppImage', 'pasta']) try { await scenario(k); } catch (e) { check(k, false, e.message); }
+for (const k of (process.env.CASO || 'AppImage pasta').split(' ')) try { await scenario(k); } catch (e) { check(k, false, e.message); }
 for (const p of procs()) process.kill(p, 'SIGKILL'); await sleep(500); fs.rmSync(home, { recursive: true, force: true }); console.log(bad ? bad + ' falha(s)' : 'tudo certo'); process.exit(bad ? 1 : 0);
