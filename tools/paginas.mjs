@@ -80,5 +80,17 @@ await T('configurações em sete seções, com a pasta dos downloads', async () 
   const sizes = await ui.ev(`[...document.querySelectorAll('#sbody > div')].map((p) => p.querySelectorAll('.option').length)`);
   if (Math.max(...sizes) > 8) throw new Error('uma seção ainda está cheia demais: ' + sizes);
 });
+await T('nomes e endereços compridos não tiram as páginas da tela', async () => {
+  const long = '/' + 'x'.repeat(1500), url = U + long;
+  await ui.ev(`nav.cmd('navigate','${url}')`); await until(() => ui.ev(`state.url === '${url}' && !state.loading`), 8000, 'abrir'); await sleep(600);
+  const p = await attach(await until(async () => (await b.targets()).find((t) => t.url === url), 4000)); await p.ev(`(()=>{const a=document.createElement('a');a.href='/arquivo/${'n'.repeat(200)}.pdf';document.body.append(a);a.click()})()`);
+  await until(async () => (await items()).some((d) => d.name.startsWith('nnn') && d.state === 'completed'), 8000, 'baixar'); await ui.ev(`nav.cmd('star')`); await sleep(300);
+  for (const [cmd, box, line] of [['openHistory', 'history', '#hlist .line'], ['downloads', 'downloads', '#dlist .dl'], ['openFavorites', 'favorites', '#flist .line']]) {
+    if (cmd === 'openFavorites') await ui.ev(`document.getElementById('downloads').hidden=true;document.getElementById('favorites').hidden=false;drawFavorites()`); else await ui.ev(`nav.cmd('${cmd}')`);
+    await until(() => ui.ev(`!!document.querySelector('${line}')`), 4000, box);
+    const r = await ui.ev(`(()=>{const o=[];for(const e of [document.getElementById('${box}'),...document.querySelectorAll('${line}')]){const q=e.getBoundingClientRect();if(q.left<0||q.right>innerWidth||!q.width)o.push([Math.round(q.left),Math.round(q.right)])}return{fora:o,larg:document.documentElement.scrollWidth-innerWidth,rol:scrollX}})()`);
+    if (r.fora.length || r.larg > 0 || r.rol) throw new Error(box + ' fora da tela: ' + JSON.stringify(r));
+  }
+});
 if (/ERRO DO PROGRAMA/.test(b.log())) check('sem erros internos', false, b.log().slice(0, 1500));
 await b.stop(); clean(dir); srv.close(); fs.rmSync(down, { recursive: true, force: true }); console.log(bad ? bad + ' falha(s)' : 'tudo certo'); process.exit(bad ? 1 : 0);

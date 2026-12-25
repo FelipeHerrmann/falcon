@@ -566,6 +566,21 @@ async function drawSettings() {
   drawStart();
   preview = false; paint(own, v.accent);
   const card = (title, ...rows) => el('div', { className: 'group' }, ...(title ? [el('h3', { textContent: title })] : []), el('div', { className: 'card' }, ...rows));
+  // Quantas páginas preparadas foram abertas de verdade. Só totais, guardados neste computador.
+  const hitsCard = () => {
+    const box = card('Páginas preparadas nos últimos 30 dias');
+    const pct = (a, b) => `${Math.round((a / b) * 100)}%`, pages = (n) => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'página' : 'páginas'}`;
+    const names = { pagina: 'Links em destaque', digitar: 'Ao digitar', mouse: 'Pelo mouse' };
+    const draw = (h) => {
+      const rows = !h.made ? [line('grade', 'Ainda sem contagem', 'Aparece depois que o Falcon preparar a primeira página', '')] : [
+        line('grade', `${pct(h.used, h.made)} foram abertas`, `${pages(h.made)}: ${h.used} com uso, ${h.made - h.used - h.failed} sem uso, ${h.failed} com falha`, button('Zerar', async () => draw(await nav.ask('clearHits')))),
+        ...h.kinds.filter((k) => k.made).map((k) => line('', names[k.kind], `${k.used} de ${pages(k.made)}`, el('b', { textContent: pct(k.used, k.made) }))),
+        ...(h.used + h.normal ? [line('', 'Aberturas que já estavam adiantadas', `${h.used} de ${h.used + h.normal}; ${h.ready} já tinham terminado de carregar`, el('b', { textContent: pct(h.used, h.used + h.normal) }))] : [])];
+      box.querySelector('.card').replaceChildren(...rows);
+    };
+    nav.ask('hits').then(draw);
+    return box;
+  };
   const danger = (text, fn) => Object.assign(button(text, fn), { className: 'danger' });
   const tierName = { forte: 'forte', medio: 'intermediário', modesto: 'modesto' }[v.machine.tier];
   const tierNote = { forte: 'O Falcon usa a sobra para deixar mais páginas prontas e as abas vivas por mais tempo.', medio: 'O Falcon adianta as páginas mais prováveis sem apertar a memória.', modesto: 'O Falcon gasta só com o que está na tela e com o próximo clique.' }[v.machine.tier];
@@ -606,7 +621,7 @@ async function drawSettings() {
       line('velocidade', 'Páginas prontas antes do clique', 'Máximo abre várias e usa mais RAM e internet. Equilibrado abre uma por vez', pickOne('speed', [['maximo', 'Máximo'], ['equilibrado', 'Equilibrado'], ['desligado', 'Desligado']], 'Páginas prontas antes do clique')),
       line('abrir', 'Ficar de prontidão ao fechar', v.machine.tier === 'modesto' ? 'Neste computador fica desligado, para sobrar RAM' : 'Abre de novo quase na hora. Usa uns 300 MB de RAM e sai sozinho se faltar memória', check('standby', 'Ficar de prontidão ao fechar')),
       line('chip', 'Vídeo pela placa de vídeo', 'Desligue se a imagem piscar, travar ou aparecer com defeito. Vale ao reabrir o navegador', check('gpu', 'Vídeo pela placa de vídeo')),
-      line('globo', 'DNS', 'Quem encontra o endereço dos sites', menu('dns', v.dnsList, 'DNS')))]],
+      line('globo', 'DNS', 'Quem encontra o endereço dos sites', menu('dns', v.dnsList, 'DNS'))), hitsCard()]],
     ['privacidade', 'Privacidade', 'O que fica guardado neste computador e o que sai dele', () => [
       card('Histórico',
         line('relogio', 'Guardar histórico', 'Prazos novos apagam o que for mais antigo na próxima abertura', menu('keep', [['sempre', 'Sempre'], ['90', 'Por 90 dias'], ['30', 'Por 30 dias'], ['7', 'Por 7 dias'], ['sair', 'Apagar tudo ao fechar'], ['nunca', 'Não guardar novas visitas']], 'Guardar histórico')),

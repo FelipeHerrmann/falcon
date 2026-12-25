@@ -1,6 +1,6 @@
 {
   "name": "navegador-leve",
-  "version": "1.12.0",
+  "version": "1.13.1",
   "private": true,
   "description": "Navegador para Linux com bloqueador de anúncios e abas que não pesam",
   "desktopName": "navegador-leve.desktop",
@@ -36,7 +36,9 @@
     "paginas": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/paginas.mjs",
     "janela": "tools/janela.sh",
     "prontidao": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/prontidao.mjs",
-    "melhorias": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/melhorias.mjs"
+    "melhorias": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/melhorias.mjs",
+    "acertos": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/acertos.mjs",
+    "atalhos": "tools/janela.sh tools/atalhos.mjs"
   },
   "devDependencies": {
     "electron": "^45.8.2",

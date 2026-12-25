@@ -13,6 +13,7 @@ const hw = require('./hardware');
 const { popular, popularOrigin, isGoto, isSafeLink, isLiveApp, named, siteLabel, STARTERS, guesses, isSafeVisit, isLikely } = require('./sites');
 const { openHistory } = require('./history');
 const downloads = require('./downloads');
+const hits = require('./acertos');
 const installer = require('./instalar');
 const updater = require('./atualizar');
 const { openFavorites } = require('./favorites');
@@ -468,6 +469,7 @@ function poolLimit() {
   return free > 10e9 ? 10 : free > 6e9 ? 8 : free > 4e9 ? 6 : 3;
 }
 function drop(p) {
+  if (!p.counted) { p.counted = true; hits.page(p.why, p.failed ? 'falhas' : 'sobras'); }
   clearTimeout(p.timer); clearTimeout(p.parkTimer);
   if (pool.get(p.url) === p) pool.delete(p.url);
   unparent(p.view);
@@ -531,7 +533,7 @@ function prerender(url, { delay = 60, referrer = '', from = null, kind = 'mouse'
       drop(worst);
     }
     const view = takeSpare() || new WebContentsView({ webPreferences: WEB_PREFS });
-    const p = { w: cur(), url, view, kind, at: Date.now(), store, snapshot: store, landed: '', icon: '', blocked: 0, failed: false, parked: false };
+    const p = { w: cur(), url, view, kind, why: kind, at: Date.now(), store, snapshot: store, landed: '', icon: '', blocked: 0, failed: false, parked: false };
     pool.set(url, p);
     const wc = view.webContents;
     placePre();
@@ -603,9 +605,10 @@ function takePre(url) {
   const p = pool.get(url);
   if (!p) return null;
   // store ainda aqui = a página não recebeu a sessão da aba; melhor carregar do jeito normal.
-  if (p.failed || p.store || p.view.webContents.isDestroyed()) { drop(p); return null; }
+  if (p.failed || p.store || p.view.webContents.isDestroyed()) { p.failed = true; drop(p); return null; }
   clearTimeout(p.timer); clearTimeout(p.parkTimer);
   pool.delete(url);
+  p.counted = true; hits.page(p.why, p.done ? 'prontas' : 'carregando');
   setFrozen(p.view.webContents, false);
   return p;
 }
@@ -696,6 +699,7 @@ function wire(tab, wc) {
     if (!mine()) return;
     Object.assign(tab, { error: null, blocked: 0, icon: '' });
     tab.likely = 0;
+    if (isWebUrl(url) && url !== tab.recorded) hits.normal(); // recarregar e restaurar não contam
     if (shown(tab)) { dropKind('pagina'); dropKind('digitar'); }
     landed(tab, url, code);
     if (shown(tab)) layout(tab.w);
@@ -1079,6 +1083,8 @@ const queries = {
     return true;
   },
   clearHistory: () => clearHistoryDialog(),
+  hits: () => hits.summary(),
+  clearHits: () => { hits.clear(); return hits.summary(); },
   downloadList: () => downloads.all(),
   // Escolher a pasta dos downloads. Devolve a pasta em uso.
   chooseDownloadDir: async () => {
@@ -1333,7 +1339,7 @@ const canRest = () => prefs.standby && !leaving && !needsRestart && freeMem() > 
 function rest() {
   const main = windows[0], { win } = main;
   savePlace(main);
-  writeSession(); dropPre();
+  writeSession(); dropPre(); hits.save();
   clearTimeout(saveTimer);
   resting = true; closingAll = false;
   // Solta e esconde juntos: escondida maximizada, a janela perderia o tamanho que tinha antes.
@@ -1441,7 +1447,7 @@ app.whenReady().then(async () => {
   // O DNS do Chromium avisa quais sites aceitam HTTP/3 já na primeira visita.
   if (turbo.on('dns')) applyDns();
 
-  app.on('will-quit', () => { if (prefs.keep === 'sair') hist.clear(); hist.close(); updater.finish(); });
+  app.on('will-quit', () => { hits.save(); if (prefs.keep === 'sair') hist.clear(); hist.close(); updater.finish(); });
   layout();
   const uiReady = first.ready;
 
