@@ -5,7 +5,7 @@ const srv = http.createServer((q, r) => { r.setHeader('content-type', 'text/html
 await new Promise((r) => srv.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${srv.address().port}`;
 let bad = 0; const check = (n, ok, x = '') => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FALHOU', n, x); };
-const start = (dir) => launch(process.execPath, () => [root], { port: 9333, env: { NAV_SUSPEND_MS: '3000' }, dir });
+const start = (dir) => launch(process.execPath, () => [root], { port: 9333, env: { NAV_SUSPEND_MS: '3000', NAV_RAM_LIVRE: '1000000000' }, dir });
 const uiOf = async (b) => { const u = await attach(await until(async () => (await b.targets()).find((t) => t.url.startsWith('file:')), 15000, 'interface')); await until(() => u.ev(`document.querySelectorAll('.tab').length>0`), 15000, 'abas'); return u; };
 const page = (b, p) => until(async () => (await b.targets()).find((t) => t.url === base + p), 8000, p);
 const step = async (n, f) => { try { await f(); } catch (e) { check(n, false, e.message); } };

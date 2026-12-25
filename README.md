@@ -31,6 +31,7 @@ Atalhos: `Ctrl+T` nova aba, `Ctrl+D` guarda nos favoritos, `Ctrl+Shift+B` mostra
 
 ## O que você precisa saber
 
+- **Prontidão:** ao fechar, o Falcon fica escondido na memória (uns 300 MB) para abrir de novo mais rápido. As páginas e as sessões dos sites são descartadas, como ao sair, e ele sai sozinho se faltar RAM. Dá para desligar nas configurações ou usar **Menu > Sair e liberar a memória**. Em computadores modestos, fica desligado.
 - **Atualizações:** o Falcon procura versões novas neste repositório ao abrir e a cada 6 horas, e avisa na barra. Dá para baixar sozinho ou desligar nas configurações. As correções de segurança do Chromium dependem de sair uma versão nova do Falcon: para banco e contas importantes, prefira um navegador com equipe dedicada. Versões até a 1.1.0 não têm esse recurso e precisam ser trocadas à mão uma vez.
 - **Não tem** extensões, senhas salvas nem sincronização. Sites com DRM, como a Netflix, não funcionam.
 - **Pré-abertura:** um site pode ser acessado sem você clicar, o que gasta mais RAM e internet. Na bateria ele adianta menos. Bancos, e-mail e links que parecem comprar, sair ou apagar ficam de fora. Dá para reduzir ou desligar em **Menu > Configurações e temas**.

@@ -9,7 +9,8 @@ const prefs = { theme: 'dark', forceDark: false, showSites: true, hiddenSites: [
   font: 'sistema', clock: 'moderno', barSize: 84,
   accent: '', themes: [], showShield: false, favBar: true,
   windowMode: 'ultima', janela: null, updates: 'avisar', start: 'continuar', startPage: '', startSet: [],
-  downloadDir: '', askSave: false };
+  downloadDir: '', askSave: false,
+  standby: true, gpu: true, videoCodec: 'h264' };
 const DEFAULTS = { ...prefs };
 // Opções da página de configurações e os valores aceitos.
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -19,7 +20,7 @@ const OPTIONS = {
   font: ['sistema', 'inter', 'manrope', 'outfit', 'grotesk', 'mono', 'lora'], clock: ['moderno', 'contorno', 'fino', 'analogico', 'oculto'], barSize: (v) => Number.isInteger(v) && v >= BAR[0] && v <= BAR[1],
   accent: (v) => v === '' || HEX.test(v), showShield: [true, false], favBar: [true, false],
   windowMode: ['ultima', 'maximizada', 'cheia'], updates: ['avisar', 'auto', 'nunca'], start: ['continuar', 'nova', 'pagina', 'conjunto'], speed: ['maximo', 'equilibrado', 'desligado'], keep: ['sempre', '90', '30', '7', 'sair', 'nunca'],
-  forceDark: [true, false], showSites: [true, false], suggestions: [true, false], askSave: [true, false],
+  forceDark: [true, false], showSites: [true, false], suggestions: [true, false], askSave: [true, false], standby: [true, false], gpu: [true, false],
 };
 
 const accepts = (name, value) => Object.hasOwn(OPTIONS, name) && (Array.isArray(OPTIONS[name]) ? OPTIONS[name].includes(value) : OPTIONS[name](value));
@@ -35,6 +36,7 @@ function loadPrefs() {
   delete prefs.compact;
   prefs.themes = (Array.isArray(prefs.themes) ? prefs.themes : []).map(cleanTheme).filter(Boolean);
   for (const name of Object.keys(OPTIONS)) if (!accepts(name, prefs[name])) prefs[name] = DEFAULTS[name];
+  if (!['h264', 'vp9', 'av1'].includes(prefs.videoCodec)) prefs.videoCodec = 'h264';
   if (typeof prefs.startPage !== 'string') prefs.startPage = '';
   if (typeof prefs.downloadDir !== 'string' || (prefs.downloadDir && !path.isAbsolute(prefs.downloadDir))) prefs.downloadDir = '';
   if (!Array.isArray(prefs.startSet)) prefs.startSet = [];
@@ -47,6 +49,7 @@ function loadPrefs() {
 function setPref(name, value) {
   prefs[name] = value;
   nativeTheme.themeSource = prefs.theme;
-  fs.writeFileSync(file(), JSON.stringify(prefs));
+  // Grava ao lado e troca: uma queda de energia não deixa o arquivo pela metade.
+  try { fs.writeFileSync(file() + '.tmp', JSON.stringify(prefs), { mode: 0o600 }); fs.renameSync(file() + '.tmp', file()); } catch (e) { console.error('Preferências:', e.message); }
 }
 module.exports = { OPTIONS, BAR, accepts, cleanTheme, prefs, loadPrefs, setPref };

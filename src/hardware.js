@@ -93,15 +93,15 @@ function load() {
 }
 // Memória livre de verdade: a do sistema, mas sem passar do limite do grupo do processo.
 function free() {
-  const sys = os.freemem();
+  const sys = Number(process.env.NAV_RAM_LIVRE) || os.freemem(); // a variável é só para testes
   const limit = cgroupLimit();
   return Number.isFinite(limit) ? Math.max(0, Math.min(sys, limit - cgroupUsed())) : sys;
 }
 
 // O que cada perfil pode gastar. Os números em bytes valem para a memória livre no momento.
 const TIERS = {
-  forte: { likely: 6, likelyCap: 20, keep: 6, keepMin: 15, suspendX: 6, freezeMs: 60000, cacheMb: 1024 },
-  medio: { likely: 3, likelyCap: 12, keep: 3, keepMin: 10, suspendX: 3, freezeMs: 60000, cacheMb: 512 },
+  forte: { likely: 6, likelyCap: 20, keep: 6, keepMin: 15, freezeMs: 60000, cacheMb: 1024 },
+  medio: { likely: 3, likelyCap: 12, keep: 3, keepMin: 10, freezeMs: 60000, cacheMb: 512 },
   modesto: { likely: 1, likelyCap: 6, keep: 1, keepMin: 3, suspendX: 0.5, freezeMs: 30000, cacheMb: 0 },
 };
 const plan = () => TIERS[load().tier];

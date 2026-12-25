@@ -32,9 +32,22 @@ const tight = () => freeMem() < (tier() === 'modesto' ? 1.2e9 : 1.5e9); // memó
 const suspendAfter = () => {
   if (tight()) return Math.min(60000, SUSPEND_AFTER);
   if (process.env.NAV_SUSPEND_MS) return SUSPEND_AFTER;
-  const x = hw.plan().suspendX; // forte: 60 min com sobra; médio: 30; modesto: 5
-  return x >= 1 && !roomy() ? SUSPEND_AFTER : x * SUSPEND_AFTER;
+  // Modesto: 5 minutos, para sobrar RAM. Nos outros, só quando falta RAM (relieve): parada há 1 minuto já pode sair.
+  return tier() === 'modesto' ? hw.plan().suspendX * SUSPEND_AFTER : 60000;
 };
+// Falta RAM? Começa abaixo de um limite e só para bem acima dele, para não ficar oscilando.
+let short = false;
+function lowMemory() {
+  const low = Math.min(3e9, Math.max(1.2e9, hw.load().ram * 0.15)), free = freeMem();
+  short = free < (short ? low * 1.4 : low);
+  return short;
+}
+// Tira da memória uma aba por vez: a parada há mais tempo primeiro, conversas e e-mail por último.
+function relieve() {
+  if (!lowMemory() && tier() !== 'modesto') return;
+  const [tab] = allTabs().filter(canSuspend).sort((a, b) => isLiveApp(a.url) - isLiveApp(b.url) || a.lastActive - b.lastActive);
+  if (tab) suspend(tab);
+}
 
 if (process.env.NAV_USER_DATA) app.setPath('userData', process.env.NAV_USER_DATA);
 Menu.setApplicationMenu(null);
@@ -45,13 +58,25 @@ if (process.env.APPDIR) {
     if (rest) process.env[name] = rest; else delete process.env[name];
   }
 }
-if (!app.requestSingleInstanceLock()) app.exit(0);
-turbo.ramCache();
-turbo.gpu();
+const single = app.requestSingleInstanceLock({ version: app.getVersion(), image: process.env.APPIMAGE || '' });
+if (!single) app.exit(0);
 loadPrefs();
+if (single) turbo.ramCache(); // só quem abriu primeiro pode mexer no cache
+turbo.gpu(prefs.gpu);
 
 const WEB_PREFS = { sandbox: true, contextIsolation: true, nodeIntegration: false, partition: 'persist:web',
-  focusOnNavigation: false, additionalArguments: [`--nav-off=${process.env.NAV_OFF || ''}`, `--nav-video=${process.env.NAV_VIDEO || 'h264'}`] };
+  focusOnNavigation: false, additionalArguments: [`--nav-off=${process.env.NAV_OFF || ''}`, '--nav-video=h264'] };
+// YouTube: H.264 por padrão, que quase toda placa acelera, mas vai só até 1080p. Em telas maiores,
+// libera VP9 e AV1 se a placa deste computador decodificar em 4K.
+function setVideo(codec) { WEB_PREFS.additionalArguments[1] = `--nav-video=${process.env.NAV_VIDEO || codec}`; }
+async function chooseVideo() {
+  const big = screen.getAllDisplays().some((d) => Math.min(d.size.width, d.size.height) * d.scaleFactor > 1200);
+  if (!big) return setPref('videoCodec', 'h264');
+  const ask = (type) => `navigator.mediaCapabilities.decodingInfo({ type: 'media-source', video: { contentType: '${type}', width: 3840, height: 2160, bitrate: 2e7, framerate: 60 } }).then((r) => r.supported && r.powerEfficient, () => false)`;
+  const [av1, vp9] = await windows[0].ui.webContents.executeJavaScript(`Promise.all([${ask('video/mp4; codecs="av01.0.13M.08"')}, ${ask('video/webm; codecs="vp09.00.51.08"')}])`);
+  setPref('videoCodec', av1 ? 'av1' : vp9 ? 'vp9' : 'h264');
+  setVideo(prefs.videoCodec);
+}
 
 const FREEZE_AFTER = Number(process.env.NAV_FREEZE_MS) || hw.plan().freezeMs; // modesto congela antes, para sobrar processador
 const uploads = new WeakMap(); // última vez que a página enviou um arquivo
@@ -122,6 +147,7 @@ function pushTo(w) {
 
 let saveTimer = null;
 function saveSession() {
+  if (resting) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(writeSession, 1000);
 }
@@ -352,7 +378,7 @@ function takeSpare() {
 const warmed = new Map(); // a conexão ociosa cai em cerca de 30 s
 function preconnect(url) {
   const origin = isWebUrl(url) ? originOf(url) : '';
-  if (!origin || Date.now() - (warmed.get(origin) || 0) < 20000 || !turbo.on('preconexao')) return;
+  if (!origin || prefs.speed === 'desligado' || Date.now() - (warmed.get(origin) || 0) < 20000 || !turbo.on('preconexao')) return;
   if (warmed.size > 200) warmed.clear();
   warmed.set(origin, Date.now());
   session.fromPartition('persist:web').preconnect({ url: origin, numSockets: 1 });
@@ -435,6 +461,7 @@ function poolLimit() {
   const free = freeMem(), t = tier();
   if (!turbo.on('preabrir') || prefs.speed === 'desligado' || tight()) return 0;
   if (t === 'modesto') return 1;
+  if (free >= 2e9 && onBattery()) return prefs.speed === 'maximo' ? 2 : 1;
   if (free < 2e9) return 0;
   if (prefs.speed !== 'maximo' || free < 3e9) return t === 'forte' ? 2 : 1;
   if (t === 'medio') return free > 5e9 ? 4 : 2;
@@ -522,7 +549,12 @@ function prerender(url, { delay = 60, referrer = '', from = null, kind = 'mouse'
   }, delay);
 }
 // O powerMonitor do Electron não percebeu a bateria neste Linux; o sistema informa direto.
+let power = { at: 0, battery: false };
 function onBattery() {
+  if (Date.now() - power.at > 10000) power = { at: Date.now(), battery: readBattery() };
+  return power.battery;
+}
+function readBattery() {
   const dir = '/sys/class/power_supply';
   const read = (n, f) => { try { return fs.readFileSync(`${dir}/${n}/${f}`, 'utf8').trim(); } catch { return ''; } };
   try { const mains = fs.readdirSync(dir).filter((n) => read(n, 'type') === 'Mains'); return mains.length > 0 && mains.every((n) => read(n, 'online') === '0'); } catch { return false; }
@@ -533,7 +565,7 @@ async function openLikely(tab, wc, urls) {
   const run = ++likelyRun;
   const still = () => run === likelyRun && shown(tab) && live(tab) === wc && !quitting;
   // Links prováveis da página: forte até 6, médio 3, modesto 1 (e nenhum na bateria). Sempre sobra vaga para o mouse.
-  const slots = Math.min(poolLimit() - (tier() === 'modesto' ? 0 : 2), onBattery() ? (tier() === 'modesto' ? 0 : 1) : hw.plan().likely);
+  const slots = onBattery() ? (tier() === 'modesto' ? 0 : Math.min(poolLimit(), 1)) : Math.min(poolLimit() - (tier() === 'modesto' ? 0 : 2), hw.plan().likely);
   if (prefs.speed !== 'maximo' || slots < 1 || !turbo.on('pagina') || spaSites.has(originOf(tab.url)) || wc.isCurrentlyAudible()) return;
   const want = urls.filter((u) => isWebUrl(u) && isLikely(tab.url, u) && u !== tab.url).slice(0, slots);
   dropKind('pagina', new Set(want));
@@ -811,11 +843,11 @@ const commands = {
     push(); saveSession();
   },
   openUrl: (url) => { if (isWebUrl(url)) navigate(url); },
-  // Mouse em cima de uma aba suspensa: recarrega antes do clique, sem som. Sem clique, ela volta a dormir em 1 minuto.
+  // Mouse em cima de uma aba suspensa: recarrega antes do clique, sem som.
   wakeTab: (id) => {
     const tab = findTab(id);
     if (!tab || tab.view || !tab.url || tab.page || tab.error || shown(tab) || tight() || (tier() !== 'modesto' && freeMem() < 2e9)) return;
-    tab.lastActive = Date.now() - Math.max(0, suspendAfter() - 60000);
+    tab.lastActive = Date.now();
     wake(tab);
     live(tab)?.setAudioMuted(true);
     push();
@@ -828,6 +860,8 @@ const commands = {
     else if (accepts(name, value)) setPref(name, value);
     else return;
     if (name === 'speed') dropPre();
+    if (name === 'gpu' || name === 'forceDark') needsRestart = true;
+    if (name === 'gpu') turbo.forgetCrash();
     if (name === 'color' && value === 'void') setPref('theme', 'dark');
     if (name === 'color') matchMode();
     if (name === 'barSize' || name === 'favBar') layout();
@@ -896,6 +930,7 @@ const commands = {
     { label: win.isMaximized() || win.isFullScreen() ? 'Restaurar janela' : 'Maximizar', click: toggleMaximize },
     ...(windows.length > 1 ? [{ label: 'Fechar esta janela', click: () => win.close() }] : []),
     { label: 'Fechar o navegador', click: closeAll },
+    { label: 'Sair e liberar a memória', visible: prefs.standby, click: () => { leaving = true; closeAll(); } },
   ]).popup({ window: win }); },
   downloads: () => openPage('downloads'),
   downloadAct: ({ id, act } = {}) => downloads.act(Number(id), String(act), push),
@@ -922,6 +957,7 @@ ipcMain.on('cmd', (e, name, arg) => {
   const w = uiOf(e.sender);
   if (w && Object.hasOwn(commands, name)) { here = w; commands[name](arg); }
 });
+ipcMain.handle('prebusca', () => prefs.speed !== 'desligado');
 ipcMain.on('sessao', (e) => {
   const p = preOf(e.sender);
   const mine = p && e.senderFrame === e.sender.mainFrame && originOf(e.senderFrame?.url) === originOf(p.url);
@@ -1182,9 +1218,10 @@ function makeWindow(bounds = {}) {
       w.tabs = [];
       return;
     }
+    if (canRest()) { e.preventDefault(); return rest(); } // downloads continuam
     const n = downloads.active().length;
-    if (n && dialog.showMessageBoxSync(win, { type: 'question', message: n > 1 ? `${n} downloads ainda não terminaram` : 'Um download ainda não terminou', detail: 'Fechar agora cancela.', buttons: ['Continuar baixando', 'Fechar mesmo assim'], defaultId: 0, cancelId: 0 }) === 0) { closingAll = false; updater.setRestart(false); return e.preventDefault(); }
-    if (!win.isMinimized() && !w.pageFullscreen) setPref('janela', { ...win.getNormalBounds(), max: win.isMaximized(), full: win.isFullScreen() });
+    if (n && dialog.showMessageBoxSync(win, { type: 'question', message: n > 1 ? `${n} downloads ainda não terminaram` : 'Um download ainda não terminou', detail: 'Fechar agora cancela.', buttons: ['Continuar baixando', 'Fechar mesmo assim'], defaultId: 0, cancelId: 0 }) === 0) { closingAll = leaving = false; updater.setRestart(false); return e.preventDefault(); }
+    savePlace(w);
     quitting = true; writeSession(); dropPre(); if (spare) spare.webContents.close();
     if (windows.length > 1) setImmediate(() => app.quit()); // fecha as outras janelas também
   });
@@ -1198,6 +1235,10 @@ function makeWindow(bounds = {}) {
   w.ready = ui.webContents.loadFile(path.join(__dirname, 'ui/index.html'));
   layout(w);
   return w;
+}
+// Lugar e tamanho da janela, para a próxima abertura.
+function savePlace({ win, pageFullscreen }) {
+  if ((!win.isMinimized() && !pageFullscreen) || !prefs.janela) setPref('janela', { ...win.getNormalBounds(), max: win.isMaximized(), full: win.isFullScreen() });
 }
 // "Fechar o navegador": todas as janelas de uma vez.
 function closeAll() {
@@ -1246,12 +1287,12 @@ function detachTab({ id, x, y } = {}) {
 }
 
 let lastTabs = []; // abas da última vez, quando o Falcon abre de outro jeito
-function restoreTabs() {
+function restoreTabs(argv = process.argv) {
   let saved = null;
   try { saved = JSON.parse(fs.readFileSync(sessionFile(), 'utf8')); } catch { /* primeira execução */ }
   const list = (saved?.tabs || []).filter((t) => isWebUrl(t.url));
   const more = Array.isArray(saved?.more) ? saved.more : [];
-  const fromArgs = process.argv.slice(1).filter(isWebUrl);
+  const fromArgs = argv.slice(1).filter(isWebUrl);
   let first = 0;
   if (prefs.start === 'continuar' || process.env.NAV_CONTINUAR) { // depois de atualizar, sempre volta de onde parou
     delete process.env.NAV_CONTINUAR;
@@ -1278,9 +1319,76 @@ function restoreTabs() {
   else createTab();
 }
 
-app.on('second-instance', (_e, argv) => {
+// ---------- prontidão ----------
+// Fechar a última janela só a esconde: as páginas saem da memória e o programa fica pronto para abrir de novo.
+let resting = false, leaving = false, forgetting = null;
+let needsRestart = false; // opções que só valem num programa novo
+// Muda quando uma versão nova é instalada por cima. Dentro do .asar as datas não valem: olha o próprio arquivo.
+const disk = require('original-fs');
+const packed = __dirname.split(/(?<=\.asar)/)[0];
+const parts = [process.env.APPIMAGE, process.execPath, ...(packed.endsWith('.asar') ? [packed] : ['main.js', 'ui/ui.js', '../package.json'].map((f) => path.join(__dirname, f)))].filter(Boolean);
+const stamp = () => parts.map((f) => { try { const s = disk.statSync(f); return `${s.ino}:${s.mtimeMs}`; } catch { return ''; } }).join();
+const born = stamp();
+const canRest = () => prefs.standby && !leaving && !needsRestart && freeMem() > 2.5e9 && tier() !== 'modesto' && updater.state.status !== 'pronta' && !installer.migrating() && (!process.env.NAV_JANELA || !!process.env.NAV_PRONTIDAO);
+function rest() {
+  const main = windows[0], { win } = main;
+  savePlace(main);
+  writeSession(); dropPre();
+  clearTimeout(saveTimer);
+  resting = true; closingAll = false;
+  // Solta e esconde juntos: escondida maximizada, a janela perderia o tamanho que tinha antes.
+  if (win.isFullScreen()) win.setFullScreen(false);
+  if (win.isMaximized()) win.unmaximize();
+  win.hide();
+  for (const t of allTabs()) { destroyView(t); [...t.back, ...t.fwd].forEach(unload); }
+  for (const w of windows) Object.assign(w, { tabs: [], activeId: null, pageFullscreen: false, overlay: 0 });
+  for (const w of BaseWindow.getAllWindows()) if (w !== win) w.destroy(); // outras janelas e popups
+  here = main;
+  closedTabs.length = 0; decisions.clear();
+  if (prefs.keep === 'sair') { hist.clear(); topCache = null; }
+  // Como ao sair de verdade: o que o site pediu para durar só até fechar é esquecido.
+  const web = session.fromPartition('persist:web');
+  web.clearAuthCache().catch(() => {});
+  forgetting = web.cookies.get({}).then((all) => Promise.all(all.filter((c) => c.session).map((c) => web.cookies.remove(`http${c.secure ? 's' : ''}://${c.domain.replace(/^\./, '')}${c.path}`, c.name)))).catch(() => {});
+}
+async function comeBack(argv) {
+  if (stamp() !== born) return leave(argv); // há uma versão nova no disco
+  await forgetting;
+  if (!resting || quitting) return;
+  resting = false;
+  if (+prefs.keep) hist.removeBefore(Date.now() - prefs.keep * 86400000);
+  lastTabs = [];
+  const { win, ui } = windows[0];
+  const { x, y, width, height, max, full } = prefs.janela;
+  win.setBounds({ x, y, width, height });
+  if (prefs.windowMode === 'maximizada' || max) win.maximize();
+  restoreTabs(argv);
+  win.show(); win.focus();
+  if (!process.env.NAV_JANELA && (prefs.windowMode === 'cheia' || (prefs.windowMode === 'ultima' && full))) win.setFullScreen(true);
+  here = windows[0];
+  layout(); push(); live(active())?.focus();
+}
+// Sai de verdade; com argumentos, abre de novo em seguida. Instalado em pasta, quem abre é o atalho dela.
+function leave(argv, image) {
+  leaving = true;
+  if (argv) {
+    const launcher = path.join(installer.folder, 'navegador-leve');
+    const bin = image || process.env.APPIMAGE || (process.execPath.startsWith(installer.folder + path.sep) && fs.existsSync(launcher) ? launcher : '');
+    app.relaunch(bin ? { execPath: bin, args: argv.slice(1).filter(isWebUrl) } : { args: argv.slice(1) });
+  }
+  app.quit();
+}
+// Escondido, não segura memória que falta ao resto do computador nem adia uma atualização.
+function checkRest() { if (resting && !downloads.active().length && (lowMemory() || updater.state.status === 'pronta' || stamp() !== born)) leave(); }
+
+app.on('second-instance', (_e, argv, _cwd, other) => {
   const w = cur();
   if (!w) return;
+  if (resting) {
+    // Abriram outro Falcon (um AppImage mais novo, por exemplo): dá lugar a ele.
+    if (other?.version && other.version !== app.getVersion()) return leave(argv, other.image);
+    return comeBack(argv);
+  }
   if (w.win.isMinimized()) w.win.restore();
   w.win.focus();
   const urls = argv.slice(1).filter(isWebUrl);
@@ -1290,6 +1398,7 @@ app.on('second-instance', (_e, argv) => {
 app.whenReady().then(async () => {
   if (!installer.safeToRun()) return app.exit(0);
   // A janela e a barra primeiro: o processo da barra sobe enquanto o resto se prepara.
+  setVideo(prefs.videoCodec);
   const area = screen.getPrimaryDisplay().workAreaSize;
   const place = startPlace(area);
   const first = makeWindow({ ...place.bounds, fullscreen: place.full });
@@ -1350,6 +1459,7 @@ app.whenReady().then(async () => {
   filterGate = Promise.race([blockerReady, new Promise((r) => setTimeout(r, 4000))]);
   filterGate.then(() => { filterGate = null; });
   await uiReady;
+  setTimeout(() => chooseVideo().catch(() => {}), 8000);
   restoreTabs();
   updater.start(push);
   const look = async () => { if (prefs.updates !== 'nunca' && await updater.check() === 'nova' && prefs.updates === 'auto') updater.download(); };
@@ -1359,9 +1469,10 @@ app.whenReady().then(async () => {
   warmSpare();
   setInterval(() => allTabs().forEach((t) => [...t.back, ...t.fwd].forEach((e) => { if (Date.now() - e.at > (roomy() ? hw.plan().keepMin : Math.min(5, hw.plan().keepMin)) * 60000) unload(e); })), 60000);
   setInterval(() => allTabs().filter(canFreeze).forEach((t) => setFrozen(live(t), true)), Math.min(15000, FREEZE_AFTER));
-  setInterval(() => allTabs().filter(canSuspend).forEach(suspend), Math.min(30000, SUSPEND_AFTER));
+  setInterval(checkRest, 5000);
+  setInterval(relieve, Math.min(5000, SUSPEND_AFTER));
 });
 
 app.on('window-all-closed', () => app.quit());
 // Saindo de vez (atualização, sistema desligando): guarda todas as janelas antes que elas fechem uma a uma.
-app.on('before-quit', () => { if (windows.length && !quitting) { writeSession(); quitting = true; dropPre(); } });
+app.on('before-quit', () => { if (windows.length && !quitting) { if (!resting) { savePlace(windows[0]); writeSession(); } quitting = true; dropPre(); } });

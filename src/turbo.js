@@ -16,9 +16,9 @@ function ramCache() {
   const profile = path.join(app.getPath('userData'), 'Partitions', 'web');
   const names = ['Cache', 'Code Cache'];
   // Sem cache na RAM: desfaz os atalhos de uma abertura anterior, e o Chromium recria as pastas no disco.
-  const toDisk = () => { for (const name of names) { const link = path.join(profile, name); try { if (fs.lstatSync(link).isSymbolicLink()) fs.unlinkSync(link); } catch { /* não existe */ } } };
+  const toDisk = () => { for (const name of names) { const link = path.join(profile, name); try { if (!fs.lstatSync(link).isSymbolicLink()) continue; const target = fs.readlinkSync(link); if (target.startsWith('/dev/shm/navegador-leve-')) fs.rmSync(target, { recursive: true, force: true }); fs.unlinkSync(link); } catch { /* não existe */ } } };
   const mb = require('./hardware').plan().cacheMb;
-  if (!on('cache') || !mb) return toDisk();
+  if (!on('cache') || !mb || require('./hardware').free() < 2.5e9) return toDisk(); // o que conta é a RAM livre de verdade
   try {
     const { bavail, bsize } = fs.statfsSync('/dev/shm');
     if (bavail * bsize < mb * 1024 * 1024 * 3) return toDisk(); // precisa de folga: o /dev/shm é dividido com o sistema
@@ -46,8 +46,8 @@ function ramCache() {
 // que ele funciona bem (NVIDIA, AMDGPU, Intel recentes); nos outros fica o OpenGL, que é o padrão do Chromium.
 // Se a parte gráfica falhar, fica desligado até a próxima versão do Falcon, que tenta de novo.
 const gpuFile = () => path.join(app.getPath('userData'), 'sem-vulkan');
-function gpu() {
-  if (!on('vulkan') || process.platform !== 'linux' || !require('./hardware').load().vulkan) return;
+function gpu(wanted) {
+  if (!wanted || !on('vulkan') || process.platform !== 'linux' || !require('./hardware').load().vulkan) return;
   const failed = (() => { try { return fs.readFileSync(gpuFile(), 'utf8'); } catch { return null; } })();
   if (failed !== null) {
     if (failed.startsWith(app.getVersion() + ' ')) return; // falhou nesta versão
@@ -62,4 +62,5 @@ function gpu() {
   });
 }
 
-module.exports = { on, ramCache, gpu };
+const forgetCrash = () => fs.rmSync(gpuFile(), { force: true });
+module.exports = { on, ramCache, gpu, forgetCrash };

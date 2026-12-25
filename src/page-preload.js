@@ -9,14 +9,14 @@ if (process.isMainFrame && location.protocol === 'https:') {
   } catch { /* armazenamento bloqueado */ }
 }
 
-// YouTube em H.264 por padrão, que placas antigas aceleram. NAV_VIDEO=av1 prefere AV1.
-const h264 = process.argv.includes('--nav-video=h264');
+// YouTube no formato que a placa deste computador acelera (main.js escolhe). NAV_VIDEO força h264, vp9 ou av1.
+const codec = (process.argv.find((a) => a.startsWith('--nav-video=')) || '').slice(12);
 if (!off.includes('av1') && /(^|\.)(youtube|youtube-nocookie)\.com$/.test(location.hostname)) {
-  contextBridge.executeInMainWorld({ args: [h264], func: (h264) => {
-    try { localStorage.setItem('yt-player-av1-pref', h264 ? '-1' : '8192'); } catch { /* armazenamento bloqueado */ }
-    if (!h264 || !window.MediaSource) return;
+  contextBridge.executeInMainWorld({ args: [codec], func: (codec) => {
+    try { localStorage.setItem('yt-player-av1-pref', codec === 'av1' ? '8192' : '-1'); } catch { /* armazenamento bloqueado */ }
+    if (codec === 'av1' || !window.MediaSource) return;
     const original = MediaSource.isTypeSupported.bind(MediaSource);
-    MediaSource.isTypeSupported = (type) => !/av01|vp0?9/i.test(type) && original(type);
+    MediaSource.isTypeSupported = (type) => !(codec === 'vp9' ? /av01/i : /av01|vp0?9/i).test(type) && original(type);
   } });
 }
 
@@ -75,7 +75,8 @@ if (!off.includes('pagina') && process.isMainFrame && location.protocol === 'htt
 // Ao parar o mouse num link do mesmo site, busca a página antes do clique.
 // Links com parâmetros ou que parecem executar ações ficam de fora.
 if (!off.includes('prebusca') && process.isMainFrame && /^https?:$/.test(location.protocol)) {
-  addEventListener('DOMContentLoaded', () => {
+  addEventListener('DOMContentLoaded', async () => {
+    if (!await ipcRenderer.invoke('prebusca').catch(() => false)) return; // desligado nas configurações
     if (!document.head || document.querySelector('script[type=speculationrules]')) return;
     const risky = ['log-?out', 'sign-?out', 'log-?off', 'sair', 'delete', 'remove', 'excluir', 'cart', 'carrinho', 'checkout', 'download', 'unsubscribe', 'api'];
     // Em lojas, quase todo link de produto tem parâmetros.

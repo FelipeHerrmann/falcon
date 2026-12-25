@@ -604,6 +604,8 @@ async function drawSettings() {
     ['velocidade', 'Velocidade', 'Quanto o Falcon se adianta por você', () => [card('',
       line('chip', `Este computador: ${tierName}`, `${v.machine.text}. ${tierNote}`, ''),
       line('velocidade', 'Páginas prontas antes do clique', 'Máximo abre várias e usa mais RAM e internet. Equilibrado abre uma por vez', pickOne('speed', [['maximo', 'Máximo'], ['equilibrado', 'Equilibrado'], ['desligado', 'Desligado']], 'Páginas prontas antes do clique')),
+      line('abrir', 'Ficar de prontidão ao fechar', v.machine.tier === 'modesto' ? 'Neste computador fica desligado, para sobrar RAM' : 'Abre de novo quase na hora. Usa uns 300 MB de RAM e sai sozinho se faltar memória', check('standby', 'Ficar de prontidão ao fechar')),
+      line('chip', 'Vídeo pela placa de vídeo', 'Desligue se a imagem piscar, travar ou aparecer com defeito. Vale ao reabrir o navegador', check('gpu', 'Vídeo pela placa de vídeo')),
       line('globo', 'DNS', 'Quem encontra o endereço dos sites', menu('dns', v.dnsList, 'DNS')))]],
     ['privacidade', 'Privacidade', 'O que fica guardado neste computador e o que sai dele', () => [
       card('Histórico',

@@ -28,7 +28,7 @@ const med = (l) => [...l].sort((a, c) => a - c)[l.length >> 1]; if (N) console.l
 await b.stop(); clean(b.dir);
 // Aba suspensa: carrega ao passar o mouse e volta a dormir se ninguém clicar.
 if (!process.env.NAV_OFF && !process.env.SO_CLIQUE) {
-  const c = await launch(process.execPath, () => [root, 'https://pt.wikipedia.org/wiki/Brasil'], { port: 17500, env: { NAV_SUSPEND_MS: '4000' } });
+  const c = await launch(process.execPath, () => [root, 'https://pt.wikipedia.org/wiki/Brasil'], { port: 17500, env: { NAV_SUSPEND_MS: '4000', NAV_RAM_LIVRE: '2200000000' } });
   const u = await attach(await until(async () => (await c.targets()).find((t) => t.url.startsWith('file:')))); await until(() => u.ev(`document.querySelector('.tab span')?.textContent.includes('Brasil')`), 15000); await u.ev(`document.getElementById('new').click()`);
   const zz = () => u.ev(`!!document.querySelector('.tab.suspended')`); await until(zz, 20000, 'suspender');
   await u.ev(`document.querySelector('.tab').dispatchEvent(new MouseEvent('mouseenter'))`); const woke = await until(async () => !(await zz()), 3000).then(() => true, () => false);
