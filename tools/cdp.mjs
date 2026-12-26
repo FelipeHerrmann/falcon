@@ -28,8 +28,10 @@ export async function attach(target) {
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
   let id = 0; const wait = new Map(); const listeners = [];
-  ws.onmessage = ({ data }) => { const m = JSON.parse(data); if (m.id) { const w = wait.get(m.id); wait.delete(m.id); m.error ? w[1](new Error(m.error.message)) : w[0](m.result); } else listeners.forEach((l) => l(m)); };
-  const send = (method, params = {}) => new Promise((...w) => { wait.set(++id, w); ws.send(JSON.stringify({ id, method, params })); });
+  ws.onmessage = ({ data }) => { const m = JSON.parse(data); if (m.id) { const w = wait.get(m.id); if (!wait.delete(m.id)) return; m.error ? w[1](new Error(m.error.message)) : w[0](m.result); } else listeners.forEach((l) => l(m)); };
+  // Página fechada ou muda: erro, nunca espera sem fim.
+  ws.onclose = () => { for (const w of wait.values()) w[1](new Error('página fechada')); wait.clear(); };
+  const send = (method, params = {}) => new Promise((...w) => { if (ws.readyState !== 1) return w[1](new Error('página fechada')); wait.set(++id, w); const n = id; setTimeout(() => { if (wait.delete(n)) w[1](new Error('sem resposta: ' + method)); }, 25000).unref?.(); ws.send(JSON.stringify({ id, method, params })); });
   const ev = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
   return { send, ev, on: (l) => listeners.push(l), close: () => ws.close() };
 }

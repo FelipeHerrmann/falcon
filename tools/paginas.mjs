@@ -87,7 +87,7 @@ await T('nomes e endereços compridos não tiram as páginas da tela', async () 
   await until(async () => (await items()).some((d) => d.name.startsWith('nnn') && d.state === 'completed'), 8000, 'baixar'); await ui.ev(`nav.cmd('star')`); await sleep(300);
   for (const [cmd, box, line] of [['openHistory', 'history', '#hlist .line'], ['downloads', 'downloads', '#dlist .dl'], ['openFavorites', 'favorites', '#flist .line']]) {
     if (cmd === 'openFavorites') await ui.ev(`document.getElementById('downloads').hidden=true;document.getElementById('favorites').hidden=false;drawFavorites()`); else await ui.ev(`nav.cmd('${cmd}')`);
-    await until(() => ui.ev(`!!document.querySelector('${line}')`), 4000, box);
+    await until(() => ui.ev(`!!document.querySelector('${line}')?.offsetWidth`), 4000, box); // à mostra: as linhas de uma visita anterior continuam na página
     const r = await ui.ev(`(()=>{const o=[];for(const e of [document.getElementById('${box}'),...document.querySelectorAll('${line}')]){const q=e.getBoundingClientRect();if(q.left<0||q.right>innerWidth||!q.width)o.push([Math.round(q.left),Math.round(q.right)])}return{fora:o,larg:document.documentElement.scrollWidth-innerWidth,rol:scrollX}})()`);
     if (r.fora.length || r.larg > 0 || r.rol) throw new Error(box + ' fora da tela: ' + JSON.stringify(r));
   }

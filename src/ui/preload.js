@@ -7,3 +7,5 @@ contextBridge.exposeInMainWorld('nav', {
     if (['state', 'focus-address', 'open-find', 'found', 'login'].includes(name)) ipcRenderer.on(name, (_e, data) => fn(data));
   },
 });
+// Primeiro desenho da barra: o main.js espera por ele para começar o trabalho pesado.
+new PerformanceObserver((_l, o) => { o.disconnect(); ipcRenderer.send('pintou'); }).observe({ type: 'paint', buffered: true });

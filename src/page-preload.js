@@ -49,6 +49,12 @@ if (!off.includes('mira') && process.isMainFrame && location.protocol === 'https
   }, { passive: true, capture: true });
 }
 
+// Quanto a consulta de DNS demorou para abrir esta página. Só o tempo: o main.js usa para perceber um DNS que trava.
+if (process.isMainFrame && location.protocol === 'https:') addEventListener('load', () => setTimeout(() => {
+  const n = performance.getEntriesByType('navigation')[0], ms = n ? Math.round(n.domainLookupEnd - n.domainLookupStart) : 0;
+  if (ms > 0) ipcRenderer.send('dns', ms);
+}, 0));
+
 // Conta quais links estão em destaque na tela. O main.js decide quais podem ser abertos antes do clique.
 if (!off.includes('pagina') && process.isMainFrame && location.protocol === 'https:') {
   let timer = 0, sent = '';
@@ -66,10 +72,10 @@ if (!off.includes('pagina') && process.isMainFrame && location.protocol === 'htt
     if (urls.length && urls.join() !== sent) { sent = urls.join(); ipcRenderer.send('provaveis', urls); }
   };
   const soon = (ms) => { clearTimeout(timer); timer = setTimeout(() => requestIdleCallback(look, { timeout: 1500 }), ms); };
-  if (document.readyState === 'complete') soon(300); else addEventListener('load', () => soon(300));
+  if (document.readyState === 'complete') soon(1000); else addEventListener('load', () => soon(1000)); // antes disso, atrasa quem troca de site logo em seguida
   let told = 0;
   addEventListener('scroll', () => { soon(500); const now = Date.now(); if (now - told > 300) { told = now; ipcRenderer.send('rolando'); } }, { passive: true });
-  ipcRenderer.on('olhar', () => { sent = ''; soon(200); });
+  ipcRenderer.on('olhar', () => { sent = ''; soon(500); });
 }
 
 // Ao parar o mouse num link do mesmo site, busca a página antes do clique.

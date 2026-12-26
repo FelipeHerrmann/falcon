@@ -405,11 +405,8 @@ function ensureView(tab) {
 }
 
 // A janela abre na hora; só a primeira página espera o bloqueador ficar pronto.
-let filterGate = null;
-function whenFiltered(wc, load) {
-  const run = () => { if (!wc.isDestroyed()) Promise.resolve(load()).catch(() => {}); }; // erros chegam por did-fail-load
-  if (filterGate) filterGate.then(run); else run();
-}
+// Abre um endereço; erros chegam por did-fail-load. Os filtros não precisam estar prontos: blocker.js segura o conteúdo.
+function open(wc, load) { if (!wc.isDestroyed()) Promise.resolve(load()).catch(() => {}); }
 
 function wake(tab) {
   if (!tab.view && !tab.history && adopt(tab, tab.url)) return;
@@ -417,7 +414,7 @@ function wake(tab) {
   const h = tab.history;
   tab.history = null;
   const url = tab.url;
-  whenFiltered(wc, () => (h?.entries.length ? wc.navigationHistory.restore(h) : wc.loadURL(url)));
+  open(wc, () => (h?.entries.length ? wc.navigationHistory.restore(h) : wc.loadURL(url)));
 }
 
 function navigate(input) {
@@ -437,7 +434,7 @@ function navigate(input) {
   if (!adopt(tab, url)) {
     Object.assign(tab, { error: null, url, history: null });
     const wc = ensureView(tab);
-    whenFiltered(wc, () => wc.loadURL(url));
+    open(wc, () => wc.loadURL(url));
   }
   layout(); live(tab)?.focus(); push();
 }
@@ -573,7 +570,7 @@ function prerender(url, { delay = 60, referrer = '', from = null, kind = 'mouse'
     wc.on('page-favicon-updated', (_e, icons) => { p.icon = goodIcon(icons); });
     wc.once('did-stop-loading', () => { p.done = true; p.parkTimer = setTimeout(park, 1500, p); });
     p.parkTimer = setTimeout(park, 12000, p);
-    whenFiltered(wc, () => wc.loadURL(url, referrer ? { httpReferrer: referrer } : {}));
+    open(wc, () => wc.loadURL(url, referrer ? { httpReferrer: referrer } : {}));
     p.timer = setTimeout(() => { if (pool.get(url) === p) drop(p); }, kind === 'pagina' ? 180000 : 60000);
   }, delay);
 }
@@ -607,6 +604,11 @@ async function openLikely(tab, wc, urls) {
     prerender(url, { delay: 0, referrer: originOf(tab.url) + '/', from: wc, kind: 'pagina' });
     for (let i = 0; i < 30 && still() && (waiting.has(url) || (pool.has(url) && !pool.get(url).done)); i++) await new Promise((r) => setTimeout(r, 200));
   }
+}
+// Começou a digitar um endereço: vai sair desta página. O que ainda carregava dela para, e a rede fica livre para o próximo site.
+function quitLikely() {
+  likelyRun++;
+  dropKind('pagina', new Set([...pool.values()].filter((p) => p.done).map((p) => p.url)));
 }
 ipcMain.on('rolando', (e) => { const tab = tabOf(e.sender); if (shown(tab)) tab.scrolled = Date.now(); });
 ipcMain.on('provaveis', (e, urls) => {
@@ -672,6 +674,20 @@ function applyDns() {
   const server = (DNS[prefs.dns] || DNS.rede)[1];
   app.configureHostResolver({ enableBuiltInResolver: true, enableAdditionalDnsQueryTypes: true, secureDnsMode: server ? 'automatic' : 'off', ...(server && { secureDnsServers: [server] }) });
 }
+
+// Um DNS que perde consultas deixa a página parada por uns 5 segundos, e parece que o navegador é lento.
+// Com 3 travadas em 30 minutos, oferece a troca, uma vez só. Nada muda sem a pessoa aceitar.
+const DNS_SLOW = Number(process.env.NAV_DNS_LENTO) || 2500; // a variável é só para testes
+let stalls = [];
+ipcMain.on('dns', async (e, ms) => {
+  if (!Number.isFinite(ms) || ms < DNS_SLOW || !tabOf(e.sender) || e.senderFrame !== e.sender.mainFrame || prefs.dns !== 'rede' || prefs.dnsAvisado) return;
+  stalls = [...stalls.filter((t) => Date.now() - t < 30 * 60000), Date.now()];
+  if (stalls.length < 3) return;
+  stalls = [];
+  setPref('dnsAvisado', true);
+  const { response } = await dialog.showMessageBox(cur().win, { type: 'question', message: 'O DNS da sua rede está travando', detail: 'Ele é quem descobre o endereço de cada site, e algumas páginas ficaram paradas esperando a resposta.\n\nCom o Cloudflare, isso costuma parar. Em troca, ele passa a receber os nomes dos sites que você abre. Dá para mudar depois em Menu > DNS.', buttons: ['Deixar como está', 'Usar o Cloudflare'], defaultId: 1, cancelId: 0 });
+  if (response === 1) { prefs.dnsEscolhido = true; setPref('dns', 'cloudflare'); applyDns(); push(); }
+});
 
 function makeDefault() {
   require('node:child_process').execFile('xdg-settings', ['set', 'default-web-browser', 'navegador-leve.desktop'], (err) => {
@@ -1108,6 +1124,7 @@ const queries = {
     const app = named(t);
     const best = app ? null : hist.complete(t) || popular(t);
     preconnect(app ? app.url : best ? best.origin : toUrl(t));
+    if (t) quitLikely();
     if (!t) { dropKind('digitar'); dropKind('pesquisa'); return { best, app, items: [] }; }
     const liked = t.length < 2 ? [] : favs.match(t, 3).filter((it) => it.url !== app?.url).map((it) => ({ ...it, kind: 'favorite' }));
     const seen = [...liked, ...hist.match(t).filter((it) => it.url !== app?.url && !liked.some((f) => f.url === it.url))].slice(0, 5);
@@ -1579,7 +1596,10 @@ app.whenReady().then(async () => {
   layout();
   const uiReady = first.ready;
 
-  const blockerReady = !turbo.on('bloqueio') ? Promise.resolve() : require('./blocker').setupBlocker(web, {
+  // Carregar os filtros ocupa o programa por uns 70 ms. Feito antes, atrasava o primeiro desenho da barra.
+  const painted = Promise.race([new Promise((r) => ipcMain.once('pintou', r)), uiReady.then(() => new Promise((r) => setTimeout(r, 150)))]);
+  const { setupBlocker, holdUntil } = require('./blocker');
+  const blockerReady = !turbo.on('bloqueio') ? Promise.resolve() : painted.then(() => setupBlocker(web, {
     onUpload: (wc) => uploads.set(wc, Date.now()),
     onBlocked: (wc) => {
       const tab = tabOf(wc);
@@ -1587,11 +1607,10 @@ app.whenReady().then(async () => {
       if (hidden) hidden.blocked++;
       if (tab) { tab.blocked++; if (shown(tab)) push(tab.w); }
     },
-  }).then((b) => { blocker = b; push(); }).catch((e) => console.error('Bloqueador indisponível:', e.message));
+  })).then((b) => { blocker = b; push(); return b; }).catch((e) => console.error('Bloqueador indisponível:', e.message));
 
-  // Espera o bloqueador, mas uma rede ruim não pode travar a abertura.
-  filterGate = Promise.race([blockerReady, new Promise((r) => setTimeout(r, 4000))]);
-  filterGate.then(() => { filterGate = null; });
+  // Até lá, o conteúdo das páginas espera, mas uma rede ruim não pode travar a abertura.
+  if (turbo.on('bloqueio')) holdUntil(web, Promise.race([blockerReady, new Promise((r) => setTimeout(r, 4000))]));
   await uiReady;
   setTimeout(() => chooseVideo().catch(() => {}), 8000);
   restoreTabs();

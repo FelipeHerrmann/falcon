@@ -12,6 +12,8 @@ const step = async (n, f) => { try { await f(); } catch (e) { check(n, false, e.
 let b = await start(); let ui = await uiOf(b);
 const go = (u) => ui.ev(`(()=>{address.value=${JSON.stringify(u)};document.getElementById('go').requestSubmit()})()`);
 const tabs = () => ui.ev(`[...document.querySelectorAll('.tab')].map(e=>({t:e.querySelector('span').textContent,s:e.classList.contains('suspended'),a:e.getAttribute('aria-selected')==='true'}))`);
+// Perfil novo: os filtros ainda estão baixando.
+await until(() => ui.ev(`!/carregando/.test(document.getElementById('shield').getAttribute('aria-label'))`), 25000, 'filtros').catch((e) => console.log(e.message));
 await step('navegar', async () => {
   await go(base + '/1'); let p = await attach(await page(b, '/1')); await sleep(1200);
   check('navegar', (await tabs())[0].t === 'P/1');

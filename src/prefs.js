@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const file = () => path.join(app.getPath('userData'), 'preferencias.json');
-const prefs = { theme: 'dark', forceDark: false, showSites: true, hiddenSites: [], dns: 'rede', dnsEscolhido: false,
+const prefs = { theme: 'dark', forceDark: false, showSites: true, hiddenSites: [], dns: 'rede', dnsEscolhido: false, dnsAvisado: false,
   color: 'areia', speed: 'maximo', suggestions: true, keep: 'sempre',
   font: 'sistema', clock: 'moderno', barSize: 84,
   accent: '', themes: [], showShield: false, favBar: true,

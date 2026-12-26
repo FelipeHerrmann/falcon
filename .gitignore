@@ -3,3 +3,4 @@ dist/
 # medições deste computador
 RELATORIO.md
 bench/resultados/
+src/filtros.bin

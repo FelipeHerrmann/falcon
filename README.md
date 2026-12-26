@@ -68,4 +68,4 @@ Isso mantém seus dados. Para apagá-los também, remova `~/.config/navegador-le
 
 Fontes embutidas: Inter, Manrope, Outfit, Space Grotesk, JetBrains Mono e Lora (SIL Open Font License, textos em `src/ui/fontes`).
 
-Bloqueador: [Ghostery Adblocker](https://github.com/ghostery/adblocker) (MPL-2.0). Motor: [Electron](https://www.electronjs.org/) (MIT) e Chromium.
+Bloqueador: [Ghostery Adblocker](https://github.com/ghostery/adblocker) (MPL-2.0), com as listas EasyList, EasyPrivacy e uBlock Origin já no pacote. Motor: [Electron](https://www.electronjs.org/) (MIT) e Chromium.

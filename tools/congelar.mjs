@@ -5,7 +5,7 @@ let beats = 0; const srv = http.createServer((q, r) => { if (q.url === '/b') { b
 await new Promise((r) => srv.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${srv.address().port}`;
 for (const off of ['congelar', '']) {
   const b = await launch(process.execPath, () => [root, base + '/pesada'], { port: 27000, env: { NAV_FREEZE_MS: '2000', NAV_OFF: off } });
-  const ui = await attach(await until(async () => (await b.targets()).find((t) => t.url.startsWith('file:')))); const p = await attach(await until(async () => (await b.targets()).find((t) => t.url === base + '/pesada'))); await p.ev(`document.getElementById('i').value='texto'`);
+  const ui = await attach(await until(async () => (await b.targets()).find((t) => t.url.startsWith('file:')))); const p = await attach(await until(async () => (await b.targets()).find((t) => t.url === base + '/pesada'))); await until(() => p.ev(`!!document.getElementById('i')`), 8000, 'página'); await p.ev(`document.getElementById('i').value='texto'`);
   const pid = fs.readdirSync('/proc').filter((x) => /^\d+$/.test(x)).filter((x) => { try { return fs.readFileSync(`/proc/${x}/cmdline`, 'utf8').includes('--type=renderer') && fs.readFileSync(`/proc/${x}/cmdline`, 'utf8').includes(b.dir); } catch { return false; } });
   const ticks = () => pid.reduce((a, x) => { try { const s = fs.readFileSync(`/proc/${x}/stat`, 'utf8'); const f = s.slice(s.lastIndexOf(')') + 2).split(' '); return a + +f[11] + +f[12]; } catch { return a; } }, 0);
   p.close(); await ui.ev(`document.getElementById('new').click()`); await sleep(6000); const h = beats, c = ticks(); await sleep(4000); const cpu = ((ticks() - c) / 4).toFixed(1), hits = beats - h;

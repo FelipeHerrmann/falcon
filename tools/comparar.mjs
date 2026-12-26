@@ -14,16 +14,18 @@ async function run(k) {
     else { p = await attach(await until(async () => (await b.targets()).find((t) => t.type === 'page' && t.url.startsWith('data:')))); await until(() => p.ev(`document.readyState==='complete'`)); out.abrir = Date.now() - s0; await sleep(2500); }
     for (const url of sites) {
       const t0 = Date.now(); if (ui) ui.ev(`nav.cmd('navigate',${JSON.stringify(url)})`); else p.send('Page.navigate', { url }).catch(() => {});
-      if (!p) p = await attach(await until(async () => (await b.targets()).find((t) => t.url.startsWith('http'))));
+      
       const q = `(()=>{const n=performance.getEntriesByType('navigation')[0],f=performance.getEntriesByName('first-contentful-paint')[0],o=performance.timeOrigin-${t0};if(o<-5||!n||!n.loadEventEnd||!f)return null;return{host:location.hostname,aparece:o+f.startTime,pronto:o+n.domContentLoadedEventEnd,carrega:o+n.loadEventEnd}})()`;
-      try { out[url] = await until(() => p.ev(q), 12000); } catch { out[url] = null; }
+      // No Falcon a página pode trocar de processo: conecta de novo na que está à mostra, nunca num quadro dentro dela.
+      const look = async () => { if (!ui) return p.ev(q); const at = await ui.ev('state.url'), t = (await b.targets()).find((x) => x.type === 'page' && x.url === at && at.startsWith('http')); if (!t) return null; if (t.id !== p?.id) p = Object.assign(await attach(t), { id: t.id }); return p.ev(q); };
+      try { out[url] = await until(look, 12000); } catch { out[url] = null; }
       await sleep(400);
     }
   } finally { await b.stop(); clean(dir); }
   return out;
 }
 const all = { chrome: [], nosso: [] };
-for (let i = 0; i < ROUNDS; i++) for (const k of i % 2 ? ['nosso', 'chrome'] : ['chrome', 'nosso']) try { all[k].push(await run(k)); } catch (e) { console.log(k, 'falhou', e.message); }
+for (let i = 0; i < ROUNDS; i++) for (const k of i % 2 ? ['nosso', 'chrome'] : ['chrome', 'nosso']) try { const r = await run(k); all[k].push(r); console.log(i + 1, k, 'abrir', r.abrir, sites.map((u) => r[u] ? Math.round(r[u].carrega) : '-').join(' ')); } catch (e) { console.log(k, 'falhou', e.message); }
 clean(seed);
 const med = (v) => { v = v.filter(Number.isFinite).sort((a, b) => a - b); return v.length ? (v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2 : NaN; };
 console.log('abrir o navegador (ms): chrome', med(all.chrome.map((r) => r.abrir)), 'nosso', med(all.nosso.map((r) => r.abrir)));

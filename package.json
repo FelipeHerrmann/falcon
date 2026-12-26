@@ -1,6 +1,6 @@
 {
   "name": "navegador-leve",
-  "version": "1.15.0",
+  "version": "1.16.1",
   "private": true,
   "description": "Navegador para Linux com bloqueador de anúncios e abas que não pesam",
   "desktopName": "navegador-leve.desktop",
@@ -26,6 +26,8 @@
     "whatsapp": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/whatsapp.mjs",
     "mira": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/mira.mjs",
     "funcoes": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/funcoes.mjs",
+    "filtros": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/filtros.mjs",
+    "preappimage": "npm run --silent filtros",
     "appimage": "electron-builder --linux AppImage --x64 --publish never",
     "novidades": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/novidades.mjs",
     "abertura": "ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron tools/abertura.mjs",
