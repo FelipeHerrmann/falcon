@@ -155,7 +155,7 @@ function saveSession() {
 function writeSession() {
   clearTimeout(saveTimer);
   // A principal fica em 'tabs' e 'active', como antes; as outras janelas vão em 'more'.
-  const one = (w) => { const list = w.tabs.filter((t) => isWebUrl(t.url)); return { tabs: list.map(({ url, title, icon }) => ({ url, title, icon })), active: list.indexOf(active(w)) }; };
+  const one = (w) => { const list = w.tabs.filter((t) => isWebUrl(t.url)); return { tabs: list.map((t) => ({ url: t.url, title: t.title, icon: t.icon, ...(startsHome(t) && { home: true }) })), active: list.indexOf(active(w)) }; };
   const [main, ...rest] = windows.map((w, i) => (i ? { ...one(w), bounds: w.win.getNormalBounds() } : one(w)));
   if (!main) return;
   const data = { ...main, more: rest.filter((w) => w.tabs.length) };
@@ -206,7 +206,7 @@ function layoutOf(w) {
 }
 
 // ---------- abas ----------
-function createTab({ url = '', title = '', icon = '', background = false, load = true, after = null, page = '', restored = false, history = null, back = [], fwd = [], index = -1, w = after?.w || cur() } = {}) {
+function createTab({ url = '', title = '', icon = '', background = false, load = true, after = null, page = '', restored = false, history = null, home = false, back = home === true ? [homeEntry()] : [], fwd = [], index = -1, w = after?.w || cur() } = {}) {
   const { tabs } = w;
   const tab = {
     w, id: nextId++, url, title: title || url || (PAGES[page] || 'Nova aba'), icon, view: null, history,
@@ -305,6 +305,9 @@ function shelve(tab) {
   return entry;
 }
 // Fecha a página guardada, mas mantém o histórico dela.
+// A nova aba, como primeira página do Voltar.
+const homeEntry = () => ({ view: null, history: null, url: '', title: 'Nova aba', icon: '', blocked: 0, recorded: '', at: Date.now() });
+const startsHome = (tab) => !!tab.back.length && !tab.back[0].url;
 function unload(entry) {
   if (!entry.view) return;
   const wc = entry.view.webContents;
@@ -322,7 +325,7 @@ function unshelve(tab, entry) {
   if (entry.view && (entry.view.webContents.isDestroyed() || entry.view.webContents.isCrashed())) unload(entry);
   const { view, history, url, title, icon, blocked, recorded } = entry;
   Object.assign(tab, { view, history, url, title, icon, blocked, recorded, error: null, loading: false });
-  if (view) { setFrozen(view.webContents, false); view.webContents.setAudioMuted(false); } else wake(tab);
+  if (view) { setFrozen(view.webContents, false); view.webContents.setAudioMuted(false); } else if (url) wake(tab); // sem endereço: é a nova aba
   trim(tab);
 }
 const canBack = (tab) => !!live(tab)?.navigationHistory.canGoBack() || !!tab?.back.length;
@@ -425,6 +428,7 @@ function navigate(input) {
   // Vai direto ao endereço certo do site (com ou sem www) e evita um redirecionamento.
   const u = new URL(url);
   if (u.pathname === '/' && !u.search && !/^https?:/i.test(input.trim())) url = (hist.originOf(u.host) || popularOrigin(u.host) || u.origin) + '/';
+  if (!tab.url && !tab.page) tab.back.push(homeEntry());
   if (tab.page) Object.assign(tab, { page: '', url: '' });
   dropForward(tab);
   tab.typed = true;
@@ -716,6 +720,16 @@ function go(delta) {
   const tab = active();
   const h = live(tab)?.navigationHistory;
   if (!tab) return;
+  // A próxima página ainda não chegou: Voltar só cancela, e a que está na tela continua.
+  if (delta < 0 && tab.loading && !tab.error && h?.length()) {
+    const here = h.getEntryAtIndex(h.getActiveIndex())?.url;
+    if (isWebUrl(here || '') && here !== tab.url) {
+      live(tab).stop();
+      Object.assign(tab, { url: here, title: live(tab).getTitle() || here, loading: false, recorded: here });
+      layout(); push(); saveSession();
+      return;
+    }
+  }
   tab.error = null;
   const from = delta < 0 ? tab.back : tab.fwd;
   const to = delta < 0 ? tab.fwd : tab.back;
@@ -729,10 +743,25 @@ function go(delta) {
     old.fromIndex = live(tab)?.navigationHistory.getActiveIndex();
     to.push(old);
     trim(tab);
-    live(tab)?.focus();
+    if (tab.url) live(tab)?.focus();
+    else { tab.w.ui.webContents.focus(); tab.w.ui.webContents.send('focus-address'); }
+    saveSession();
   }
   layout(); push();
 }
+// Dois dedos de lado no touchpad (gestos.js). Com 0, só pergunta o que dá para fazer.
+ipcMain.handle('gesto', (e, step) => {
+  const w = uiOf(e.sender) || tabOf(e.sender)?.w, tab = w && active(w);
+  if (!prefs.gestures || !tab || e.senderFrame !== e.sender.mainFrame || (e.sender !== w.ui.webContents && live(tab) !== e.sender)) return null;
+  const can = { back: canBack(tab), forward: canForward(tab) };
+  if (step !== -1 && step !== 1) return can;
+  if (!(step < 0 ? can.back : can.forward)) return null;
+  here = w;
+  go(step);
+  // Os dedos ainda estão andando: o que apareceu espera eles pararem.
+  for (const wc of [live(tab), w.ui.webContents]) if (wc && wc !== e.sender) wc.send('gesto-espera');
+  return can;
+});
 
 // Conexão fechada, recusada, sem TLS, sem resposta ou vazia. Certificado inválido não entra: aí o aviso tem de aparecer.
 const NO_HTTPS = new Set([-100, -101, -102, -107, -118, -324]);
@@ -1552,6 +1581,7 @@ app.whenReady().then(async () => {
   setVideo(prefs.videoCodec);
   const area = screen.getPrimaryDisplay().workAreaSize;
   const place = startPlace(area);
+  session.defaultSession.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'gestos.js') }); // telas do Falcon
   const first = makeWindow({ ...place.bounds, fullscreen: place.full });
   if (place.max && !place.full) first.win.maximize();
   const web = session.fromPartition('persist:web');
@@ -1589,6 +1619,7 @@ app.whenReady().then(async () => {
   if (+prefs.keep) hist.removeBefore(Date.now() - prefs.keep * 86400000);
   if (prefs.keep === 'sair') hist.clear(); // caso a última saída não tenha sido normal
   web.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'page-preload.js') });
+  web.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'gestos.js') });
   // O DNS do Chromium avisa quais sites aceitam HTTP/3 já na primeira visita.
   if (turbo.on('dns')) applyDns();
 

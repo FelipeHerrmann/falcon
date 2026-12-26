@@ -27,6 +27,8 @@ Funciona em Linux de 64 bits (x86_64). Foi testado no Linux Mint com XFCE.
 - Página de downloads (`Ctrl+J`), guardada entre aberturas: progresso e velocidade, pausar, continuar, cancelar, abrir, mostrar na pasta e baixar de novo. A pasta e a pergunta de onde salvar ficam em **Configurações > Downloads**.
 - Vídeo decodificado pela placa de vídeo, quando ela aceita. O YouTube abre em H.264; `NAV_VIDEO=av1` troca para AV1.
 
+No touchpad, dois dedos para a esquerda voltam e para a direita avançam (com a rolagem natural ligada, o contrário). Dá para desligar em **Configurações**.
+
 Atalhos: `Ctrl+T` nova aba, `Ctrl+N` nova janela, `Ctrl+Shift+T` reabre a aba fechada, `Ctrl+P` imprime, `Ctrl` com a roda do mouse muda o zoom, `Ctrl+PageUp` e `Ctrl+PageDown` trocam de aba, `Ctrl+D` guarda nos favoritos, `Ctrl+Shift+B` mostra a barra deles, `Ctrl+H` histórico, `Ctrl+J` downloads, `Ctrl+,` configurações, `Ctrl+F` busca, `F11` tela cheia. Os botões laterais do mouse voltam e avançam. O clique do meio numa aba fecha ela. Arraste uma aba para fora da faixa e ela vira uma janela própria; solte-a na faixa de outra janela para juntar as duas. Arraste a janela pela faixa das abas; nas bordas da tela ela se encaixa, e o clique duplo maximiza. Para fechar, leve o mouse ao canto superior direito.
 
 ## O que você precisa saber

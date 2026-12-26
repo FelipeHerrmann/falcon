@@ -20,7 +20,7 @@ await step('navegar', async () => {
   const s = await ui.ev(`document.getElementById('shield').getAttribute('aria-label')`); check('bloqueador', s === '2 bloqueados', s);
   check('página sem acesso ao Node', await p.ev(`typeof require==='undefined'&&typeof nav==='undefined'&&typeof process==='undefined'`));
   const ua = await p.ev('navigator.userAgent'); check('user agent', !/Electron|navegador/.test(ua), ua);
-  await go(base + '/2'); await page(b, '/2'); await until(() => ui.ev(`!document.getElementById('back').disabled`));
+  await go(base + '/2'); await page(b, '/2'); await until(() => ui.ev(`state.url==='${base}/2'&&!state.loading`), 5000, 'chegar em /2');
   await ui.ev(`document.getElementById('back').click()`); await page(b, '/1'); check('voltar', true);
   p = await attach(await page(b, '/1')); await p.ev(`document.getElementById('i').value='texto';document.getElementById('a').click()`);
   await page(b, '/blank'); await sleep(300); let t = await tabs(); check('link abre nova aba', t.length === 2 && t[1].a);

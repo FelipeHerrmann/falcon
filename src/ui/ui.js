@@ -478,6 +478,7 @@ function colorField(value, label, change) {
 }
 // Ícones das configurações: só o traçado, desenhado com o mesmo estilo dos botões da barra.
 const ICONS = {
+  gesto: 'M8.500 8 4.500 12l4 4M4.500 12h15M15.500 8l4 4-4 4',
   abrir: 'M12 4.5v7M7.8 7.2a6.8 6.8 0 1 0 8.4 0', aparencia: 'M12 4.5a7.5 7.5 0 1 0 0 15c1.3 0 1.8-.9 1.4-1.900-.5-1.300.2-2.300 1.600-2.300h1.700a2.800 2.800 0 0 0 2.800-2.800C19.500 8 16.200 4.500 12 4.500M8.300 11.800h.01M10.300 8.500h.01M14.200 8.500h.01', velocidade: 'M13 4 6.500 13.500H12L11 20l6.500-9.500H12z',
   privacidade: 'M12 4.5 6 6.800v4.700c0 3.700 2.500 6.600 6 8 3.500-1.400 6-4.300 6-8V6.800zM9.500 12l1.800 1.800 3.300-3.600', atualizacoes: 'M18.500 10.500A6.800 6.800 0 0 0 6.300 8.200M5.500 5v3.500H9M5.500 13.500a6.800 6.800 0 0 0 12.200 2.300M18.500 19v-3.500H15',
   janela: 'M6 5.500h12a1.500 1.500 0 0 1 1.500 1.500v10a1.500 1.500 0 0 1-1.500 1.500H6A1.500 1.500 0 0 1 4.500 17V7A1.500 1.500 0 0 1 6 5.500M4.500 9.500h15', modo: 'M18.800 14A7.200 7.200 0 0 1 10 5.200 7.200 7.200 0 1 0 18.800 14', gota: 'M12 4.500c3 3.300 5 5.800 5 8.500a5 5 0 0 1-10 0c0-2.700 2-5.200 5-8.500',
@@ -597,7 +598,8 @@ async function drawSettings() {
       card('Ao abrir',
         line('abrir', 'Começar com', 'Vale na próxima vez que você abrir', menu('start', [['continuar', 'De onde parei'], ['nova', 'Uma nova guia'], ['pagina', 'Uma página específica'], ['conjunto', 'Um conjunto de abas']], 'Começar com')),
         startBox,
-        line('janela', 'Janela', 'Em tela cheia (F11) não dá para arrastar a janela', menu('windowMode', [['ultima', 'Como deixei ao fechar'], ['maximizada', 'Maximizada'], ['cheia', 'Em tela cheia']], 'Janela'))),
+        line('janela', 'Janela', 'Em tela cheia (F11) não dá para arrastar a janela', menu('windowMode', [['ultima', 'Como deixei ao fechar'], ['maximizada', 'Maximizada'], ['cheia', 'Em tela cheia']], 'Janela')),
+        line('gesto', 'Voltar e avançar com dois dedos', 'No touchpad, deslize para o lado. Se a página puder rolar para esse lado, ela rola', check('gestures', 'Voltar e avançar com dois dedos'))),
       card('Sistema',
         line('globo', 'Navegador padrão', 'Links abertos em outros programas passam a abrir no Falcon', button('Tornar padrão', () => nav.cmd('makeDefault'))))]],
     ['aparencia', 'Aparência', 'Cores e letras', () => [
